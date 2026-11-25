@@ -1,53 +1,34 @@
-@startuml PlaybackSync
+@startuml
 
 !include ../_style.puml
 
-title Cross-tab playback sync
+' How the second tab (passive) follows and controls Playback in the first tab (active). The tabs run on two computers.
+' Switching the Playback Device is a second question, so it stays in the text.
+' Source: streaming/ws/action_services/playback.py, features/player/controller/ActivePlayback.ts,
+' features/player/controller/RemotePlayback.ts.
 
-actor User as user
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 200
+autonumber
 
-box "Frontend" #EEF2F8
-participant "Active tab\n(<audio> + Shaka)" as active_tab
-participant "Passive tabs\n(progress bar/song info,\nno audio element)" as passive_tabs
-end box
+participant "Second tab\n(passive)" as second
+participant "Server" as server
+database "Database" as db
+queue "Redis" as redis
+participant "First tab\n(active)" as first
 
-box "Backend" #F8EFE5
-participant "PlaybackController" as backend
-database "Redis\n(PlaybackManager)" as redis
-end box
+first -> server : playback.active-device-report
+server -> db : position and server time
+server -> first : playback.snapshot
+server -> second : playback.snapshot
 
-note over active_tab, passive_tabs
-Only the active tab owns an HTMLAudioElement
-and decodes audio. Passive tabs render position
-from ActivePlayback fields
-(last_known_song_pos_ms, last_known_song_pos_updated_at_server_ms)
-plus elapsed time relative to server_ts_ms.
-end note
-
-== Periodic sync (active tab only) ==
-note over active_tab : audio playing
-active_tab -> backend : ws action "playback.sync"\n{ song_pos_ms, current_song_uuid }
-backend -> backend : drop if FE current_song_uuid is stale
-backend -> redis : update ActivePlayback\n(last_known_song_pos_ms,\nlast_known_song_pos_updated_at_server_ms)
-
-== Snapshot broadcast ==
-backend -->> active_tab : broadcast ws event "playback.snapshot"\n(includes server_ts_ms)
-backend -->> passive_tabs : broadcast ws event "playback.snapshot"\n(includes server_ts_ms)
-note over backend
-broadcast happens only when measured
-drift exceeds SYNC_DRIFT_BROADCAST_THRESHOLD_MS
-(500 ms); no exclude_device_id is used,
-so the active tab also receives it
-end note
-passive_tabs -> user : advance progress bar\n(synced with server clock)
-
-== Seek (any tab) ==
-user -> passive_tabs : move seek knob
-passive_tabs -> backend : ws action "playback.seek"\n{ song_pos_ms, current_song_uuid }
-backend -> redis : update ActivePlayback
-backend -->> active_tab : broadcast ws event "playback.seek"
-active_tab -> user : reposition <audio>,\naudio jumps to new position
-backend -->> passive_tabs : broadcast ws event "playback.snapshot"
-passive_tabs -> user : progress bar jumps to new position
+second -> second : show the pause
+second -> server : playback.set (pause)
+server -> redis : find the Active\nPlayback Device
+server -> first : playback.set (pause)
+first -> first : pause the audio
+first -> server : playback.active-device-report (paused)
+server -> db : paused, position\nand server time
+server -> second : playback.snapshot (paused)
 
 @enduml

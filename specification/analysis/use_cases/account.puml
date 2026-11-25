@@ -1,28 +1,36 @@
-@startuml UseCasesAccount
+@startuml
 
 !include ../../_style.puml
 left to right direction
-
-title Account and identity
+skinparam linetype polyline
+skinparam nodesep 12
+skinparam ranksep 40
 
 actor "Anonymous User" as anon
 actor User as user
 
-package "Account and Identity" {
+package "Account" {
   usecase "Sign up" as UC_SIGNUP
   usecase "Verify email" as UC_VERIFY
   usecase "Log in" as UC_LOGIN
   usecase "Log out" as UC_LOGOUT
   usecase "Edit profile\n(name, bio, avatar)" as UC_EDIT
+
+  note bottom of UC_SIGNUP
+    The User or Artist role is chosen
+    here and cannot change later.
+  end note
+  note bottom of UC_LOGIN
+    Only after Verify email.
+  end note
 }
 
-anon --> UC_SIGNUP
-anon --> UC_VERIFY
-anon --> UC_LOGIN
+anon -- UC_SIGNUP
+anon -- UC_LOGIN
 
-user --> UC_LOGOUT
-user --> UC_EDIT
+user -- UC_LOGOUT
+user -- UC_EDIT
 
-UC_SIGNUP ..> UC_VERIFY
+UC_SIGNUP ..> UC_VERIFY : <<include>>
 
 @enduml

@@ -1,71 +1,32 @@
-@startuml ChatLifecycle
+@startuml
 
 !include ../_style.puml
 
-title Chat message lifecycle (send + cross-client reconcile + typing)
+' A Chat message and a typing indicator from the Friend to the User (the running example of chapter 6), at container level.
+' Redis passes every event from the Server to the connections, which the caption says.
+' Source: social/api/v1/views.py (ChatMessagesListCreateView), social/ws.py (typing).
 
-actor "User A" as user_a
-actor "User B" as user_b
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 180
+autonumber
 
-box "User A clients" #EEF2F8
-participant "Tab 1\n(active chat)" as tab_a1
-participant "Tab 2\n(user chats list)" as tab_a2
-end box
-
-box "User B clients" #EEF2F8
-participant "Tab 3\n(active chat)" as tab_b
-end box
-
-box "Backend" #F8EFE5
-participant "ChatMessagesListCreateView\n(DRF)" as view
+participant "Tab of the Friend" as tab_a
+participant "Server" as server
 database "Database" as db
-participant "Channels layer\n(topic chat.<uuid>)" as channels
-end box
+participant "Tab of the User" as tab_b
 
-note over tab_a1, tab_b
-A and B subscribe to the chat topic via useChatWsEvents (-> useTopicSubscription).
-Topic-group membership is reference-counted in WSClient, so the
-subscription holds while ChatBox is mounted on any tab.
-end note
+tab_a -> server : subscribe chat.<chat>
+tab_b -> server : subscribe chat.<chat>
 
-== Subscribe ==
-tab_a1 -> channels : ws action "subscribe"\n{ topic: "chat.<uuid>" }
-tab_b -> channels : ws action "subscribe"\n{ topic: "chat.<uuid>" }
+tab_a -> server : typing chat.<chat>
+server -> tab_b : chat.typing
 
-== Typing ==
-user_a -> tab_a1 : keystroke in ChatMessageForm
-tab_a1 -> channels : ws action "typing"\n{ topic: "chat.<uuid>" }
-note right of channels : backend restricts to 1 send per 2s\n(TypingWSActionService._last_sent)
-channels -->> tab_b : ws event "chat.typing"\n{ user_uuid, display_name }
-tab_b -> user_b : show TypingIndicator\n(TTL 5s, decays locally)
+tab_a -> server : POST /users/<friend>/chats/<chat>/messages
+server -> db : save the message and\na Notification for the User
+server -> tab_b : chat.messages.changed,\nnotifications.changed
+server --> tab_a : 201 Created
 
-== Send message ==
-user_a -> tab_a1 : submit message
-tab_a1 -> view : POST /users/{A}/chats/{uuid}/messages\n{ content, attachment? }
-view -> db : insert Publication (Chat scope)
-view -> channels : send_ws_event(topic_group("chat", uuid),\n"chat.messages.changed", { chat_uuid })
-view -> channels : per-recipient send_ws_event(user_group(member),\n"chat.messages.changed")\n(also creates ChatMessageNotification rows)
-view --> tab_a1 : 201 Created\n{ publication }
-note right of tab_a1
-useCreateChatMessage onSuccess
-invalidates publicationKeys.chatMessages(uuid)
-and publicationKeys.userChats(<owner>).
-end note
-
-channels -->> tab_a1 : ws event "chat.messages.changed" (topic group)
-channels -->> tab_a2 : ws event "chat.messages.changed" (per-user group)
-channels -->> tab_b : ws event "chat.messages.changed" (topic + per-user group)
-
-note over tab_a1, tab_b
-useUserChatsWsEvents invalidates:
-  * publicationKeys.chatMessages(chat_uuid)
-  * publicationKeys.chatAttachments(chat_uuid)
-  * userChats list
-Each tab refetches only the queries currently mounted in it.
-end note
-
-tab_a2 -> view : refetch GET /users/{A}/chats (preview list updates)
-tab_b -> view : refetch GET /users/{B}/chats/{uuid}/messages
-
+tab_b -> server : GET /users/<user>/chats/<chat>/messages
+server --> tab_b : 200 OK, the messages
 
 @enduml

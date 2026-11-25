@@ -1,22 +1,25 @@
-@startuml UseCasesSocial
+@startuml
 
 !include ../../_style.puml
 left to right direction
-
-title Social
+skinparam linetype polyline
+skinparam nodesep 12
+skinparam ranksep 40
 
 actor User as user
 
 package "Social" {
-  usecase "Follow User" as UC_FOLLOW
-  usecase "Unfollow User" as UC_UNFOLLOW
-  usecase "View connections\n(Followers / Followed / Friends)" as UC_VIEW_CONN
+  usecase "Follow or unfollow User" as UC_FOLLOW
+  usecase "View connections\n(Friends / Followed / Followers)" as UC_VIEW_CONN
+  usecase "View User Profile\n(posts, public Playlists, Albums)" as UC_PROFILE
   usecase "View Friend Activity" as UC_FRIEND_ACT
+  usecase "Browse new Collections\n(newest, added by Friends\nor followed Users)" as UC_NEW_COLL
 }
 
-user --> UC_FOLLOW
-user --> UC_UNFOLLOW
-user --> UC_VIEW_CONN
-user --> UC_FRIEND_ACT
+user -- UC_FOLLOW
+user -- UC_VIEW_CONN
+user -- UC_PROFILE
+user -- UC_FRIEND_ACT
+user -- UC_NEW_COLL
 
 @enduml

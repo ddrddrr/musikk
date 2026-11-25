@@ -1,73 +1,50 @@
 \chapter{Introduction}\label{ch:intro}
 
-Music streaming has been steadily growing in popularity over the past
-decade.~\parencite{music_stats_decade} This growth is not surprising, as music
-plays an important role in people's lives.
-For example, a recent psychological study suggests that music can influence mood,
-change how people see themselves, and help them connect with others.~\parencite{music_role_life}
-Its social importance is further demonstrated by the popularity of clubs, music
-festivals, concerts, and other music-related events, where people often listen
-to music together.~\parencite{concert_going_social_aspects}
+Streaming services are now the most common way to listen to music~\parencite{music_stats_2024}.
+Many users also want to use them to communicate with each other and to discuss the content of these services.
+For example, Spotify added chats in August 2025, after its users asked for a place inside the
+app to share songs~\parencite{spotify_chat}.
+In the survey conducted for this thesis~(\chapterref{ch:platforms}), most of the respondents
+said that they would use extra social features on a streaming service,
+such as direct messages or discussions of songs and playlists.
+However, the review in \chapterref{ch:platforms} found that no streaming
+services that are available outside China offer the three main communication features of
+social network sites together: chats, posts, and comments~\parencite{social_network_sites}.
+% TODO: the sources say "all or a portion" of these services, so write "largely blocked" as in chapter 2.
+The largest Chinese services do combine them, but they are blocked outside China~\parencite{tme_20f_2025,cloud_village_prospectus,qq_music_terms,kugou_terms}.
 
-Music platforms also reflect this social role of music, as many of them already include social features.
-However, these features are usually limited, for instance, one platform may let users follow
-each other, another may offer collaborative playlists, while a third may only
-support comments on songs.
-As shown in \chapterref{ch:platforms}, no reviewed platform incorporates a wide
-set of social features within a single service.
-The survey performed for this thesis~(\chapterref{ch:survey}) also supports this
-idea, as most respondents said they would use additional social features on a
-music platform.
+The goal of this thesis is to design and implement a web application
+that combines the standard features of an audio streaming service with communication features.
 
-To address this gap, this bachelor's thesis aims to develop a web-based
-music management and streaming platform focused on social interactions
-between users. The resulting platform, available at \url{https://musikk.stream},
-combines music management, audio streaming, and social interaction in one
-service.\footnote{The source code is also available at \url{https://github.com/ddrddrr/musikk/}.}
+% TODO: say how the examiners get the sign-up password or a prepared account.
+% TODO: confirm which version is deployed, because the thesis describes develop and main is 87 commits behind it.
+A demo instance of the application is available at
+\url{https://musikk.stream}.\footnote{The source code is available at
+\url{https://github.com/ddrddrr/musikk/}.}
 
-This work is divided into the following chapters:
+To reach the goal, the thesis takes the following steps, one per chapter:
 
 \begin{itemize}
-    \item \chapterref{ch:survey}
-    Presents the outcomes of a survey illustrating how people consume music,
-    how prevalent it is in social interactions, and why this type of platform can be relevant.
-
     \item \chapterref{ch:platforms}
-    Explores which social features existing streaming platforms and other music-related services already offer.
+    Analyzes the problem with a survey on how people listen to music and talk about it.
+    Then reviews communication features of existing music services.
 
     \item \chapterref{ch:specification}
-    Defines the functional and non-functional requirements for the application.
+    Chooses the features of the application and specifies the problem domain
+    with use case diagrams and functional and non-functional requirements.
 
     \item \chapterref{ch:planning}
-    Describes the choices of technologies and architectural patterns used by the application.
+    Analyzes the tools available for the implementation, compares the
+    alternatives for each decision, and designs the architecture.
 
     \item \chapterref{ch:implementation}
-    Describes the development process and implementation details.
+    % TODO: chapter 6 only points to the Deployment appendix, so this line can drop "and the deployment".
+    Describes the implementation and the deployment of the application.
 
     \item \chapterref{ch:user_testing_improvements}
-    Reports on user testing of the deployed application and lists known gaps and further improvements.
+    Describes how the application was tested and lists known gaps and 
+    possible future improvements.
 
     \item \chapterref{ch:conclusion}
-    Summarizes the outcome of the work.
-
-    \item \hyperref[ch:appendix]{Appendix}
-    Collects extended technical material referenced from the
-    implementation chapter, in particular the audio Transcoding pipeline
-    details.
-\end{itemize}
-
-\noindent\textbf{Conventions used in this thesis:}
-
-\begin{itemize}
-    \item \textbf{Figures} \\
-    Most of the diagrams and survey charts in this thesis are too large to embed
-    inline. They are referenced by their file path in the project
-    repository, for example \path{text/charts/age.png}
-    or \path{text/diagrams/HighLevelSystem.png}.
-    The complete sets are kept under \path{text/diagrams/}
-    and \path{text/charts/}.
-
-    \item \textbf{Citations} \\
-    Sources are cited on the first mention of a work, term, or claim.
-    Later mentions of the same work or term are not re-cited.
+    Evaluates whether the goal was met.
 \end{itemize}

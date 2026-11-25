@@ -1,0 +1,51 @@
+@startuml
+
+!include ../_style.puml
+
+' Domain model of chapter 4, part 1: the music library and Playback.
+' Part 2 is domain_model_social.puml. Both parts show User, Song, and Collection.
+' Conceptual classes only: no methods and no implementation classes
+' (CollectionSong, QueueItem, StoredPlaybackState).
+' The list in the text says which Playback Device is the active one.
+hide circle
+hide empty members
+' Helvetica here makes PlantUML 1.2026.6 crash on some layouts, Arial does not.
+skinparam classFontName "Arial"
+skinparam classAttributeFontName "Arial"
+skinparam linetype polyline
+skinparam nodesep 50
+skinparam ranksep 55
+
+' Declaration order sets the order from left to right inside a row.
+class User
+class Playback {
+  position
+}
+class "Playback Device" as Device
+class "Playback Queue" as Queue
+class Artist
+class Song
+abstract class Collection
+class Playlist
+class Album
+class "Liked Songs" as Liked
+class History
+
+' The library.
+User <|-- Artist
+Artist "1..*" -- "0..*" Song : creates >
+User -- "0..*" Collection : owns >
+Song "0..*" -- "0..*" Collection : < contains\n{ordered}
+Collection <|-- Playlist
+Collection <|-- Album
+Collection <|-- Liked
+Collection <|-- History
+
+' Playback.
+User "1" -- "1" Playback : has >
+Playback "1" -- "0..*" Device : shown on >
+Playback "1" -- "1" Queue : plays first >
+Playback "0..*" -- "0..1" Song : plays >
+Queue "0..*" -- "0..*" Song : contains\n{ordered} >
+
+@enduml

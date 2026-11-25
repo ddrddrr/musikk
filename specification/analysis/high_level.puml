@@ -1,0 +1,55 @@
+@startuml
+
+!include ../_style.puml
+!include <C4/C4_Container>
+
+' Layout and font sizes tuned so the figure stays readable at \textwidth.
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam wrapWidth 150
+skinparam maxMessageSize 120
+skinparam arrowFontSize 14
+!$TECHN_FONT_SIZE = 14
+
+' C4 colors replaced with the house style from _style.puml.
+UpdateElementStyle("person", $bgColor="#E8ECF4", $fontColor="#2B3A55", $borderColor="#2B3A55")
+UpdateElementStyle("container", $bgColor="#FCFCFD", $fontColor="#2B3A55", $borderColor="#2B3A55")
+UpdateElementStyle("external_system", $bgColor="#EEEEEE", $fontColor="#4A4F5A", $borderColor="#8A93A6")
+UpdateBoundaryStyle($elementName="system", $fontColor="#2B3A55", $borderColor="#2B3A55")
+UpdateRelStyle($textColor="#2B3A55", $lineColor="#2B3A55")
+
+Person(user, "User")
+
+System_Boundary(musikk, "musikk") {
+    Container(frontend, "Frontend", "React, TypeScript", "Runs in the browser")
+    Container(proxy, "Proxy", "Caddy", "Serves the Frontend and media files")
+    Container(server, "Server", "Django, Daphne", "HTTP API and WebSocket connections")
+    ContainerDb(storage, "File Storage", "Docker volumes", "Uploads, segments, manifests, images")
+    ContainerDb(redis, "Redis", $descr="Cache, task queue, events, Playback Devices")
+    ContainerDb(database, "Database", "PostgreSQL")
+    Container(worker, "Worker", "Celery, FFmpeg, Shaka Packager", "Runs the background tasks")
+}
+
+System_Ext(mail, "Mail Service", "Mailgun")
+
+Rel_D(user, frontend, "Plays music, uploads Albums, chats")
+Rel_R(frontend, proxy, "API, WebSocket,\naudio", "HTTPS, WSS")
+Rel_R(proxy, server, "Forwards /api, /ws,\nchecks login for /media")
+Rel_D(proxy, storage, "Reads files")
+Rel_D(server, storage, "Writes files")
+Rel_D(server, redis, "Caches, queues tasks, sends events")
+Rel_D(server, database, "Reads, writes")
+Rel_U(worker, storage, "Reads, writes")
+Rel_U(worker, redis, "Takes tasks, sends events")
+Rel_U(worker, database, "Reads, writes")
+' The Mail Service is right of the Worker, so it needs no row of its own (extent).
+Rel_R(worker, mail, "Sends emails", "HTTPS")
+
+Lay_R(storage, redis)
+Lay_R(redis, database)
+
+' The C4 legend is replaced by one sentence in the caption of the figure.
+hide stereotype
+
+@enduml

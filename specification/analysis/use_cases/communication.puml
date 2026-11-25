@@ -1,42 +1,79 @@
-@startuml UseCasesCommunication
+@startuml
 
 !include ../../_style.puml
 left to right direction
-
-title Communication
+skinparam linetype polyline
+skinparam nodesep 12
+skinparam ranksep 45
 
 actor User as user
 
-package "Publications" {
-  usecase "Create Publication" as UC_AUTHOR
-  usecase "Post on Feed" as UC_POST
-  usecase "Comment on Collection" as UC_COMMENT
-  usecase "Reply to Publication" as UC_REPLY
-  usecase "Attach content\n(Song / Collection / User)" as UC_ATTACH
-}
-
-package "Chat" {
-  usecase "Open Chat" as UC_OPEN_CHAT
-  usecase "Send Chat message" as UC_CHAT_MSG
-  usecase "Add member to group Chat" as UC_ADD_MEMBER
-}
-
 package "Notifications" {
   usecase "View notifications" as UC_NOTIF
+
+  note bottom of UC_NOTIF
+    On a Reply, a new Follower,
+    or a new Chat message.
+  end note
 }
 
-user --> UC_POST
-user --> UC_COMMENT
-user --> UC_CHAT_MSG
-user --> UC_OPEN_CHAT
-user --> UC_ADD_MEMBER
-user --> UC_NOTIF
+package "Publications" {
+  package "Feed" {
+    usecase "Browse Feed" as UC_BROWSE
+    usecase "Filter Feed by relation\n(Friends / Followed / Yours / All)" as UC_FILTER
+    usecase "Post on Feed" as UC_POST
+  }
 
-UC_POST     --|> UC_AUTHOR
-UC_COMMENT  --|> UC_AUTHOR
-UC_CHAT_MSG --|> UC_AUTHOR
+  package "Comments" {
+    usecase "Comment on Collection\nor Song" as UC_COMMENT
 
-UC_REPLY  ...> UC_AUTHOR : <<extend>>
-UC_ATTACH ...> UC_AUTHOR : <<extend>>
+    note bottom of UC_COMMENT
+      Only on public Albums and
+      Playlists, and on the Songs
+      of public Albums.
+    end note
+  }
+
+  ' Reply is outside Feed and Comments, because it extends use cases in each of them.
+  usecase "Reply to Publication" as UC_REPLY
+}
+
+' Attach is outside Publications and Chat, because it extends use cases in each of them.
+usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+
+package "Chat" {
+  usecase "Start direct Chat" as UC_START_CHAT
+  usecase "Create group Chat" as UC_GROUP_CHAT
+  usecase "Send Chat message" as UC_CHAT_MSG
+  usecase "View Chat Attachments" as UC_CHAT_ATT
+
+  note "Only with Friends." as N_FRIENDS
+}
+
+
+user -- UC_BROWSE
+user -- UC_COMMENT
+user -- UC_POST
+user -- UC_CHAT_MSG
+user -- UC_CHAT_ATT
+user -- UC_START_CHAT
+user -- UC_GROUP_CHAT
+user -- UC_NOTIF
+
+' The hidden link keeps Chat right below Publications.
+UC_CHAT_MSG -[hidden]> UC_COMMENT
+
+UC_BROWSE <.. UC_FILTER : <<extend>>
+
+UC_POST <.. UC_REPLY : <<extend>>
+UC_COMMENT <.. UC_REPLY : <<extend>>
+
+UC_POST <.. UC_ATTACH : <<extend>>
+UC_COMMENT <.. UC_ATTACH : <<extend>>
+' The longer arrow puts Attach to the right of both packages, so no line crosses a package title.
+UC_CHAT_MSG <... UC_ATTACH : <<extend>>
+
+UC_START_CHAT .. N_FRIENDS
+UC_GROUP_CHAT .. N_FRIENDS
 
 @enduml

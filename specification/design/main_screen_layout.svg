@@ -1,0 +1,49 @@
+<!-- Rough wireframe of the regions of the main screen (fig:ui_main in chapter 5).
+     The columns are 1/5, 3/5 and 1/5 of the width, as in src/frontend/musikk/src/features/layout/.
+     Render: rsvg-convert -f pdf -o text/diagrams/design/main_screen_layout.pdf specification/design/main_screen_layout.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460">
+  <style>
+    rect { fill: #FFFFFF; stroke: #2B3A55; stroke-width: 1.5; }
+    text { font-family: Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .title { font-size: 17px; font-weight: bold; fill: #1F2937; }
+    .item { font-size: 15px; fill: #4B5563; }
+  </style>
+
+  <rect x="1" y="1" width="898" height="458"/>
+  <rect x="1" y="1" width="898" height="70"/>
+  <rect x="1" y="389" width="898" height="70"/>
+  <rect x="181" y="71" width="538" height="318"/>
+
+  <text class="title" x="450" y="30">Header</text>
+  <text class="item" x="64" y="56">Home</text>
+  <text class="item" x="193" y="56">Messages</text>
+  <text class="item" x="321" y="56">Social</text>
+  <text class="item" x="450" y="56">Search</text>
+  <text class="item" x="579" y="56">User Profile</text>
+  <text class="item" x="707" y="56">Notifications</text>
+  <text class="item" x="836" y="56">Settings</text>
+
+  <text class="title" x="91" y="108">Library</text>
+  <text class="item" x="91" y="142">Liked Songs</text>
+  <text class="item" x="91" y="166">History</text>
+  <text class="item" x="91" y="190">Playlists</text>
+  <text class="item" x="91" y="214">Albums</text>
+
+  <text class="title" x="450" y="108">Page</text>
+  <text class="item" x="450" y="142">Feed</text>
+  <text class="item" x="450" y="166">Collection</text>
+  <text class="item" x="450" y="190">User Profile</text>
+  <text class="item" x="450" y="214">Followers and Friends</text>
+  <text class="item" x="450" y="238">Chats</text>
+
+  <text class="title" x="809" y="108">Friend Activity</text>
+  <text class="item" x="809" y="142">Friends</text>
+  <text class="item" x="809" y="166">Their Current Songs</text>
+
+  <text class="title" x="450" y="418">Player</text>
+  <text class="item" x="150" y="444">Playback Controls</text>
+  <text class="item" x="300" y="444">Progress</text>
+  <text class="item" x="450" y="444">Volume</text>
+  <text class="item" x="600" y="444">Playback Queue</text>
+  <text class="item" x="750" y="444">Playback Device</text>
+</svg>

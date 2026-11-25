@@ -1,0 +1,52 @@
+@startuml
+
+!include ../_style.puml
+
+' Domain model of chapter 4, part 2: follows and communication.
+' Part 1 is domain_model_music.puml. Both parts show User, Song, and Collection.
+' Conceptual classes only: no methods and no implementation classes
+' (ChatMember, the three kinds of notification in the code).
+hide circle
+hide empty members
+' Helvetica here makes PlantUML 1.2026.6 crash on some layouts, Arial does not.
+skinparam classFontName "Arial"
+skinparam classAttributeFontName "Arial"
+skinparam linetype polyline
+skinparam nodesep 50
+skinparam ranksep 50
+
+' Declaration order sets the order from left to right inside a row.
+class User
+class Chat
+class "Chat message" as Message
+abstract class Publication {
+  Attachment: a Song, a Collection,
+  or a User [0..1]
+}
+class Comment
+class Post
+class Notification {
+  about: a Reply,
+  a Chat message,
+  or a new Follower
+}
+abstract class Collection
+class Song
+
+' Follows are one-way. Two Users who follow each other are Friends.
+User "0..*" -- "0..*" User : follows >
+User "1" -- "0..*" Notification : < for
+User "1" -- "0..*" Publication : writes >
+User "2..*" -- "0..*" Chat : member of >
+
+Publication <|-- Comment
+Publication <|-- Post
+Publication <|-- Message
+Chat "1" -- "0..*" Message : < in
+Post "0..1" -- "0..*" Post : < replies to
+Comment "0..1" -- "0..*" Comment : < replies to
+' A Comment is on exactly one Collection or one Song.
+Comment "0..*" -- "0..1" Collection : on >
+Comment "0..*" -- "0..1" Song : on >
+
+@enduml

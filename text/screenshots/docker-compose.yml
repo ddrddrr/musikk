@@ -1,0 +1,19 @@
+# Postgres and Redis for the screenshot run only, on their own ports, so the dev database stays as it is.
+# run.sh removes both containers and their data at the end.
+name: musikk-screens
+
+services:
+  database:
+    image: postgres:17
+    ports:
+      - "5445:5432"
+    environment:
+      POSTGRES_USER: screens
+      POSTGRES_PASSWORD: screens
+      POSTGRES_DB: screens
+
+  redis:
+    image: redis:8.0-alpine
+    command: ["redis-server", "--requirepass", "screens"]
+    ports:
+      - "6385:6379"

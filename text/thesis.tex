@@ -49,6 +49,7 @@
     advisor     = {Mgr. Luděk Bártek, Ph.D},
     title       = {Music Management Application},
     keywords    = {Audio Streaming, Python, JavaScript, Web Application, WebSockets},
+    % TODO: say "communication features" instead of "social interactions" and "built-in social features".
     abstract    = {%
     This bachelor's thesis aims to develop
     a web-based music management and streaming platform focused on social interactions between users.
@@ -100,6 +101,10 @@
 \usepackage{graphicx}
 \usepackage{pdfpages}
 \usepackage[sorting=none]{biblatex}
+% Lets long URLs in the bibliography break between letters and digits.
+\setcounter{biburlnumpenalty}{9000}
+\setcounter{biburllcpenalty}{9000}
+\setcounter{biburlucpenalty}{9000}
 \usepackage{hyperref} %% Context-sensitive quotation marks
 
 % macros
@@ -109,12 +114,19 @@
 
 \begin{document}
     \input{chapters/1_intro}
-    \input{chapters/2_survey}
-    \input{chapters/3_existing_solutions}
+    \input{chapters/2_survey_and_platforms}
     \input{chapters/4_specification}
-    \input{chapters/5_implementation_planning}
+    \input{chapters/5_design}
     \input{chapters/6_implementation}
-    \input{chapters/7_user_testing_improvements}
+    \input{chapters/7_testing_evaluation}
     \input{chapters/8_conclusion}
-    \input{chapters/appendix}
+    % The bibliography comes before the appendices, so they do not count toward the extent (P1).
+    % The appendices follow the order of their first mention in the body. The survey appendix comes first once it exists.
+    \printbibliography[heading=bibintoc]
+    \appendix
+    \input{chapters/appendix_use_cases}
+    \input{chapters/appendix_wont_have}
+    \input{chapters/appendix_deployment}
+    \input{chapters/appendix_code}
+    \input{chapters/appendix_audio}
 \end{document}

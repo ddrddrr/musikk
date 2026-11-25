@@ -5,225 +5,229 @@ import matplotlib.ticker as mtick
 import os
 import textwrap
 
-mpl.rcParams.update(
-    {
-        "font.weight": "bold",
-        "axes.titleweight": "bold",
-        "axes.labelweight": "bold",
-    }
-)
-# def replace_commas_in_quotes(line: str) -> str:
-#     result = []
-#     in_quotes = False
-#     for ch in line:
-#         if ch == '"':
-#             in_quotes = not in_quotes
-#             result.append(ch)
-#         elif ch == "," and in_quotes:
-#             result.append("|")
-#         else:
-#             result.append(ch)
-#     return "".join(result)
-#
-# with open("res.csv", "r", encoding="utf-8") as infile, open("res2.csv", "w", encoding="utf-8") as outfile:
-#     for line in infile:
-#         outfile.write(replace_commas_in_quotes(line))
-
-
 data = pd.read_csv("music_consumption_survey_results.csv")
 data.drop("Timestamp", axis="columns", inplace=True)
 
 output_dir = "charts"
 os.makedirs(output_dir, exist_ok=True)
 
+# The thesis includes the survey charts at the full text width, which is about 5 inches.
+# Drawing them at this width keeps the font sizes below at their real size in print.
+PRINT_WIDTH = 361.35 / 72.27
+# A bar label longer than this many characters wraps to a second line.
+LABEL_WIDTH = 26
+
 
 def wrap_text(text, width=40):
     return "\n".join(textwrap.wrap(str(text), width))
 
 
-FILENAME_SLUGS: dict[str, str] = {
-    "constumption method": "consumption_method",
-    "song amount month": "song_amount_month",
-    "listening regularity": "listening_regularity",
-    "song consistency": "song_consistency",
-    "new discovery freq": "new_discovery_freq",
-    "discovery methods": "discovery_methods",
-    "similar music taste": "similar_music_taste",
-    "connect with others": "connect_with_others",
-    "listen together method": "listen_together_method",
-    "listen together freq": "listen_together_freq",
-    "share freq": "share_freq",
-    "share method": "share_method",
-    "streaming platform": "streaming_platform",
-    "social features use": "social_features_use",
-}
-
-
-def slug_for(col: str) -> str:
-    return FILENAME_SLUGS.get(col, col.replace(" ", "_"))
-
-
-question_titles = {
-    "age": "How old are you?",
-    "constumption method": "How do you mostly consume audio media?",
-    "listening regularity": "How often do you listen to music?",
-    "song amount month": "Roughly - how much songs do you listen to in a month?",
-    "song consistency": "Would you say that you are consistent with the music you listen to?\n"
-    " I.e. do you mostly listen to the same artists/songs/genres?",
-    "new discovery freq": "How often do you listen to something new?",
-    "discovery methods": "How do you find out about new music?",
-    "similar music taste": "Would you say that you know\n"
-    " a lot of people with similar music taste?",
-    "connect with others": " Would you like to connect with others who share your musical taste,\n"
-    " or influence those around you to explore and appreciate the music you enjoy? ",
-    "listen together method": "Are there any situations, when you listen to music with someone else?",
-    "listen together freq": "How often do you listen to music with someone else?",
-    "share freq": "How often do you/your friends share/discuss music?",
-    "share method": "How does that happen?",
-    "streaming platform": "What platform do you use?",
-    "social features use": "Would you benefit, if current streaming platforms\n"
-    " added extra social features(i.e. would you use them)?",
-    "extra": "Any additional comments?",
-}
-
-multiselect_indexes = [1, 2, 3, 6, 9, 12, 13]
-multiselect_columns = [data.columns[i] for i in multiselect_indexes]
-
-
-def audio_consumption_method(d):
-    dummies = d["constumption method"].str.get_dummies(sep="|")
-
-    total_counts = dummies.sum()
-    common = total_counts[total_counts > 1]
-    other = total_counts[total_counts <= 1]
-
-    common_cols = common.index.tolist()
-    dummies_filtered = dummies[common_cols].copy()
-    if not other.empty:
-        dummies_filtered["Other"] = dummies[other.index].sum(axis=1)
-
-    df = pd.concat([d["age"], dummies_filtered], axis=1)
-    counts = df.groupby("age")[dummies_filtered.columns].sum()
-    group_sizes = d.groupby("age").size()
-    percentages = counts.div(group_sizes, axis=0)
-
-    fig, ax = plt.subplots(figsize=(14, 8))
-    percentages.plot(kind="bar", ax=ax)
-
-    ax.yaxis.set_major_formatter(mtick.PercentFormatter(xmax=1))
-    ax.set_ylabel("Percentage of respondents", fontsize=18)
-    ax.set_xlabel("Age Group", fontsize=18)
-    ax.set_title(question_titles["constumption method"], fontsize=20)
-
-    ax.tick_params(axis="both", labelsize=16)
-
-    wrapped_labels = [wrap_text(label, 30) for label in percentages.columns]
-
-    ax.legend(
-        wrapped_labels,
-        title="Method",
-        bbox_to_anchor=(1.05, 1),
-        loc="upper left",
-        prop={"size": 20},
-        title_fontsize=16,
+def social_features_by_sharing(d):
+    """
+    Shows the answers to the social features question for groups of respondents
+    with different sharing habits, so the thesis can compare them in one figure.
+    Only respondents who answered the social features question are counted. The
+    one custom answer close to "would not use" is counted as "would not use".
+    """
+    answers = d["social features use"].replace(
+        {"I wouldn't almost use these features": "I wouldn't use these features"}
     )
+    answered = answers.notna()
+    method = d["share method"]
+    sends_links = method.fillna("").str.contains("sending links from streaming platforms")
+    weekly = d["share freq"].isin(["Very often; every week or so", "Almost every day"])
+    monthly = d["share freq"] == "Often; a couple of times a month"
 
-    plt.savefig(
-        os.path.join(output_dir, f"{slug_for('constumption method')}.png"),
-        bbox_inches="tight",
-        dpi=300,
-    )
-    plt.close()
+    groups = [
+        ("All respondents", answered),
+        (None, None),
+        ("Send links through messaging apps", answered & sends_links),
+        ("Do not send links", answered & method.notna() & ~sends_links),
+        (None, None),
+        ("Share weekly or more often", answered & weekly),
+        ("Share a couple of times a month", answered & monthly),
+        ("Share less often", answered & ~weekly & ~monthly),
+    ]
+    levels = [
+        ("I would use these features often", "Would use often", "#184f95", "white"),
+        ("I would use these features rarely", "Would use rarely", "#3987e5", "#0b0b0b"),
+        ("I wouldn't use these features", "Would not use", "#86b6ef", "#0b0b0b"),
+    ]
 
+    with mpl.rc_context(
+        {"font.weight": "normal", "axes.labelweight": "normal", "font.size": 8}
+    ):
+        fig, ax = plt.subplots(figsize=(PRINT_WIDTH, 2.1), layout="constrained")
+        y = 0
+        ticks, tick_labels = [], []
+        for label, mask in groups:
+            if label is None:
+                y += 0.5
+                continue
+            counts = answers[mask].value_counts()
+            total = counts.sum()
+            left = 0.0
+            for answer, _, color, text_color in levels:
+                share = counts.get(answer, 0) / total
+                ax.barh(y, share, left=left, height=0.7, color=color,
+                        edgecolor="white", linewidth=1.5)
+                if share >= 0.1:
+                    ax.text(left + share / 2, y, f"{share * 100:.0f}%",
+                            ha="center", va="center", color=text_color, fontsize=7.5)
+                left += share
+            ticks.append(y)
+            tick_labels.append(f"{label} ({total})")
+            y += 1
 
-def generate_charts(df):
-    for col in df.columns:
-        if col in {"constumption method"}:
-            continue
-        series = df[col].dropna()
-        is_multiselect = col in multiselect_columns
+        ax.set_yticks(ticks)
+        ax.set_yticklabels(tick_labels)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1)
+        ax.xaxis.set_major_formatter(mtick.PercentFormatter(xmax=1))
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+        ax.tick_params(axis="both", length=0, colors="#52514e")
+        for spine in ax.spines.values():
+            spine.set_visible(False)
 
-        if is_multiselect:
-            dummies = series.str.get_dummies(sep="|")
+        handles = [mpl.patches.Patch(color=color) for _, _, color, _ in levels]
+        fig.legend(handles, [name for _, name, _, _ in levels], ncol=3,
+                   loc="outside upper center", frameon=False,
+                   handlelength=1, columnspacing=1.2)
 
-            raw_counts = dummies.sum()
-            common = raw_counts[raw_counts > 1]
-            other_count = raw_counts[raw_counts <= 1].sum()
-
-            counts = common.copy()
-            if other_count > 0:
-                counts["Other"] = other_count
-            counts = counts.sort_values(ascending=False)
-
-            labels = [wrap_text(label, 30) for label in counts.index]
-
-            fig, ax = plt.subplots(figsize=(9, 6))
-
-            x = range(len(counts))
-            bars = ax.bar(x, counts.values, color="coral")
-
-            ax.set_xticks(x)
-            ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=12)
-
-            max_val = counts.max()
-            ax.set_ylim(0, max_val * 1.2)
-            for bar, val in zip(bars, counts.values):
-                ax.text(
-                    bar.get_x() + bar.get_width() / 2,
-                    val + max_val * 0.03,  # small offset above bar
-                    f"{val}\n({val / series.shape[0] * 100:.1f}%)",
-                    ha="center",
-                    va="bottom",
-                    fontsize=12,
-                )
-
-            ax.set_ylabel("Number of respondents", fontsize=14)
-            ax.set_title(
-                wrap_text(
-                    question_titles.get(col, col.replace("_", " ").capitalize()), 60
-                ),
-                fontsize=18,
-            )
-
-            plt.tight_layout()
-            plt.savefig(os.path.join(output_dir, f"{slug_for(col)}.png"), dpi=300)
-            plt.close()
-        elif series.nunique() < 20:
-            counts = series.value_counts()
-            labels = [wrap_text(label, 40) for label in counts.index]
-
-            fig, ax = plt.subplots(
-                figsize=(3, 2),
-                subplot_kw=dict(aspect="equal"),
-            )
-            wedges, texts, autotexts = ax.pie(
-                counts,
-                autopct="%1.1f%%",
-                startangle=140,
-                textprops={"fontsize": 6},
-                pctdistance=1.25,
-            )
-            ax.legend(
-                wedges,
-                labels,
-                title="Answers",
-                loc="center left",
-                bbox_to_anchor=(1.25, 0.5),
-                prop={"size": 8},
-                title_fontsize=10,
-            )
-            ax.set_title(
-                wrap_text(
-                    question_titles.get(col, col.replace("_", " ").capitalize()), 60
-                ),
-                fontsize=10,
-                pad=30
-            )
-            plt.savefig(
-                os.path.join(output_dir, f"{slug_for(col)}.png"), bbox_inches="tight", dpi=300
-            )
-            plt.close()
+        plt.savefig(os.path.join(output_dir, "social_features_by_sharing.png"), dpi=300)
+        plt.close()
 
 
-audio_consumption_method(data)
-generate_charts(data)
+def survey_respondents(d):
+    """
+    Shows the age and the streaming use of the respondents, in the same style as the
+    other survey charts, so the text does not have to list the counts.
+    """
+    age = d["age"]
+    consumption = d["constumption method"]
+
+    rows = [
+        ("18 to 30 years old", 1, age.notna(), age == "18-30 years old"),
+        ("Listen through streaming services", 2, consumption.notna(),
+         consumption.fillna("").str.contains("Streaming platforms")),
+    ]
+    share_bars(rows, "survey_respondents.png")
+
+
+def survey_services(d):
+    """
+    Shows how many respondents use each of the six services that the thesis reviews,
+    so the figure also shows why these six were chosen.
+    """
+    services = d["streaming platform"]
+
+    rows = [
+        (service.replace("Youtube", "YouTube"), 14, services.notna(),
+         services.fillna("").str.contains(service, regex=False))
+        for service in ["Spotify", "Yandex Music", "VK Music", "Apple Music",
+                        "Youtube Music", "SoundCloud"]
+    ]
+    share_bars(rows, "survey_services.png")
+
+
+def survey_sharing(d):
+    """
+    Shows how the respondents share and find music, one bar for each answer that the
+    later decisions in the thesis use. Each bar counts only the respondents who
+    answered that question, because the questions have different numbers of answers.
+    """
+    share_freq = d["share freq"]
+    method = d["share method"]
+    discovery = d["discovery methods"]
+
+    rows = [
+        ("Share at least a couple of times a month", 12, share_freq.notna(),
+         share_freq.isin(["Often; a couple of times a month",
+                          "Very often; every week or so", "Almost every day"])),
+        ("Share music in person", 13, method.notna(),
+         method.fillna("").str.contains("Offline")),
+        ("Send links through messaging apps", 13, method.notna(),
+         method.fillna("").str.contains("sending links from streaming platforms")),
+        ("Find new music through people they know", 7, discovery.notna(),
+         discovery.fillna("").str.contains("From people I know")),
+    ]
+    share_bars(rows, "survey_sharing.png")
+
+
+def survey_taste(d):
+    """
+    Shows whether the respondents know people with similar taste and whether they
+    want to connect with such people, in the same style as survey_sharing.
+    """
+    taste = d["similar music taste"]
+    connect = d["connect with others"]
+
+    rows = [
+        ("Do not know many people with similar taste", 8, taste.notna(), taste == "No"),
+        ("Want to connect by taste or influence others", 9, connect.notna(),
+         connect == "Yes"),
+    ]
+    share_bars(rows, "survey_taste.png")
+
+
+def share_bars(rows, filename):
+    """
+    Draws one bar per row with the share, the count, and the question number. Each
+    row is (label, question, answered, chosen), where answered and chosen are
+    boolean Series over the respondents. The figure is drawn at its printed width,
+    so the text prints at its real size. The bars start and end at the same place
+    in every figure, so the same share has the same length in all of them.
+    """
+    labels = [wrap_text(label, LABEL_WIDTH) for label, *_ in rows]
+    # Rows with a label on two lines need more room, and all rows of one figure
+    # keep the same height so that the bars look the same.
+    row_height = 0.34 if any("\n" in label for label in labels) else 0.22
+    bar_height = 0.15 / row_height
+    # Widths in inches of the label column on the left and of the count and
+    # question columns on the right.
+    label_column, number_columns, padding = 1.6, 1.42, 0.05
+    height = row_height * len(rows) + 2 * padding
+
+    with mpl.rc_context(
+        {"font.weight": "normal", "axes.labelweight": "normal", "font.size": 8}
+    ):
+        fig = plt.figure(figsize=(PRINT_WIDTH, height))
+        ax = fig.add_axes((
+            label_column / PRINT_WIDTH,
+            padding / height,
+            (PRINT_WIDTH - label_column - number_columns) / PRINT_WIDTH,
+            row_height * len(rows) / height,
+        ))
+        for y, (_, question, answered, chosen) in enumerate(rows):
+            total = answered.sum()
+            count = (answered & chosen).sum()
+            share = count / total
+            ax.barh(y, 1, height=bar_height, color="#dbe8f9")
+            ax.barh(y, share, height=bar_height, color="#184f95")
+            ax.text(share - 0.02, y, f"{share * 100:.0f}%", ha="right", va="center",
+                    color="white", fontsize=7.5)
+            ax.annotate(f"{count} of {total}", (1, y), xycoords=("axes fraction", "data"),
+                        xytext=(6, 0), textcoords="offset points", ha="left",
+                        va="center", color="#0b0b0b", fontsize=7.5)
+            ax.annotate(f"Question {question}", (1, y), xycoords=("axes fraction", "data"),
+                        xytext=(54, 0), textcoords="offset points", ha="left",
+                        va="center", color="#52514e", fontsize=7.5)
+
+        ax.set_yticks(range(len(rows)))
+        ax.set_yticklabels(labels)
+        ax.set_ylim(len(rows) - 0.5, -0.5)
+        ax.set_xlim(0, 1)
+        ax.set_xticks([])
+        ax.tick_params(axis="y", length=0, colors="#52514e")
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+
+        plt.savefig(os.path.join(output_dir, filename), dpi=300)
+        plt.close()
+
+
+social_features_by_sharing(data)
+survey_respondents(data)
+survey_services(data)
+survey_sharing(data)
+survey_taste(data)

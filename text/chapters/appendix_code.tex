@@ -1,0 +1,32 @@
+\chapter{Code Organization}\label{app:code_organization}
+Both the Backend and the Frontend group their code by feature.
+On the Backend, the code of the features is in Python packages (Django apps) in the \path{src/backend/musikk/} directory,
+and on the Frontend, it is in folders in the \path{src/frontend/musikk/src/features/} directory.
+A package or a folder can hold several features, and a feature can be split over several folders,
+so Table~\ref{tab:code_map} shows where each feature is.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Where each feature of the application is in the code}
+    \label{tab:code_map}
+    \begin{tabular}{p{0.36\textwidth}p{0.22\textwidth}p{0.32\textwidth}}
+        \toprule
+        \textbf{Feature} & \textbf{Backend package} & \textbf{Frontend folder} \\
+        \midrule
+        Accounts and Users & \path{users} & \path{auth}, \path{user} \\
+        Songs and Collections & \path{streaming} & \path{songs}, \path{collections} \\
+        Search & \path{recommendations} & \path{search} \\
+        Posts, Comments, and Chats & \path{social} & \path{publications} \\
+        Notifications & \path{notifications} & \path{notifications} \\
+        Friend Activity & \path{streaming} & \path{friend-activity} \\
+        Live updates & \path{websockets} & \path{ws}$^a$ \\
+        Album upload & \path{streaming/audio} & \path{album-upload} \\
+        Playback and the Playback Queue & \path{streaming} & \path{player}, \path{playback}, \path{song-queue} \\
+        Layout and basic components & & \path{layout}, \path{ui} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \footnotesize
+    $^a$~In \path{src/frontend/musikk/src/ws/}, outside \path{features/}.
+\end{table}

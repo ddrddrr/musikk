@@ -1,0 +1,30 @@
+\chapter{Reasons for the Won't Have Features}\label{app:wont_have}
+% TODO: expand each item a bit.
+Four features that every major streaming service has were left out, because they are not required for the goal of the thesis~(\hyperref[sec:left_out]{Won't Have Features} in \chapterref{ch:specification}).
+This appendix describes the work that each of them would need.
+
+A recommendation engine is a separate system.
+It needs either the History of many Users or data that describes Songs, such as genres or tags~\parencite{recommender_survey,spotify_recommendations}.
+Before it could work, the application would need many more Users, or genres and tags for its Songs.
+
+For offline Playback, the browser would need its own copy of the Playback state and the Playback Queue,
+which the server keeps for all Playback Devices of a User.
+When the connection comes back, this copy would have to be merged with the state of the other Playback Devices.
+
+Licensing means that the service checks whether the uploader holds the rights to a song,
+removes a song after a report, and pays royalties to the rights holders~\parencite{spotify_ip_policy,spotify_royalties}.
+Most of this is a legal and organizational process: contracts with distributors or labels,
+a person who reviews reports, and payments~\parencite{spotify_getting_music}.
+The application has few Users and no payments.
+Therefore, it assumes that Artists upload only music they hold the rights to.
+It does not check this, and it has no terms of use.
+% TODO: no source says that DRM protects downloaded songs, or that contracts are the main reason for DRM.
+Streaming services use DRM mostly to meet the terms of their licensing contracts with labels~\parencite{amazon_10k_2025,apple_10k_2024,tme_20f_2025}
+and to protect songs downloaded for offline playback.
+The application has neither, so it does not need DRM\@.
+In a browser, DRM would also need a license server that Google approves for Widevine and Apple approves for FairPlay~\parencite{shaka_packager_widevine,fairplay_streaming},
+or a paid DRM service~\parencite{widevine_providers}.
+The delivery of the audio would stay the same.
+The Worker could encrypt the segments with Shaka Packager~\parencite{shaka_packager_drm}, which already writes them.
+With Shaka Player, the Frontend could pass the license from the license server to the browser through Encrypted Media Extensions~\parencite{shaka_player_drm,w3c_eme}.
+Hence DRM needs a license server and one more step in the packaging.

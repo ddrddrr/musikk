@@ -1,10 +1,14 @@
-.PHONY: help setup-tools setup-ffmpeg setup-shaka check-tools check-ffmpeg check-shaka clean-tools run-local-docker run-local-docker-down run-local-docker-reset run-local-docker-seed run-local-docker-clear run-local-dev run-local-dev-down run-local-dev-seed run-local-dev-clear diagrams text
+.PHONY: help setup-tools setup-ffmpeg setup-shaka check-tools check-ffmpeg check-shaka clean-tools run-local-docker run-local-docker-down run-local-docker-reset run-local-docker-seed run-local-docker-clear run-local-dev run-local-dev-down run-local-dev-seed run-local-dev-clear diagrams diagram render-diagrams screenshots text
 
 UNAME := $(shell uname -s)
 ARCH := $(shell uname -m)
 
 LOCAL_BINARY_DIR_PREFIX := .tools
 SHAKA_VERSION := v3.4.2
+
+DIAGRAMS_DIR := $(abspath text/diagrams)
+PLANTUML ?= plantuml
+RSVG_CONVERT ?= rsvg-convert
 
 ifeq ($(UNAME),Darwin)
   FFMPEG_SCRIPT := src/backend/setup/build-ffmpeg-macos.sh
@@ -132,9 +136,46 @@ run-local-dev-seed: ## Fill the local database with sample data
 run-local-dev-clear: ## Delete the sample data from the local database
 	uv run --directory src/backend/musikk python manage.py clearmodels
 
-diagrams: ## Render the PlantUML diagrams into text/diagrams
-	plantuml -tpng --output-dir $(abspath text/diagrams) --exclude "**/_style.puml" "specification/**.puml"
+# Each specification/<path>.puml renders to text/diagrams/<path>.png and .pdf.
+# The thesis embeds the PDFs. PlantUML cannot write PDF without extra libraries,
+# so it writes SVGs to a temporary folder and rsvg-convert turns them into PDFs.
+# The PNGs are for previews.
+diagrams: ## Render the PlantUML diagrams into text/diagrams as PNG and PDF
+	@for dir in $$(find specification -name '*.puml' ! -name _style.puml -exec dirname {} \; | sort -u); do \
+		$(MAKE) --no-print-directory render-diagrams SOURCES="$$dir/*.puml" OUT="$(DIAGRAMS_DIR)/$${dir#specification/}" || exit 1; \
+	done
 
+diagram: ## Render one diagram, e.g. make diagram SRC=specification/behavior/playback_sync.puml
+	@case "$(SRC)" in specification/*.puml) ;; *) echo "usage: make diagram SRC=specification/<path>.puml"; exit 1;; esac
+	@$(MAKE) --no-print-directory render-diagrams SOURCES="$(SRC)" OUT="$(DIAGRAMS_DIR)/$(patsubst specification/%,%,$(patsubst %/,%,$(dir $(SRC))))"
+
+render-diagrams:
+	@command -v $(RSVG_CONVERT) >/dev/null 2>&1 || { echo "rsvg-convert not found, install it with 'brew install librsvg'"; exit 1; }
+	mkdir -p "$(OUT)"
+	$(PLANTUML) -tpng --output-dir "$(OUT)" $(SOURCES)
+	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/diagrams.XXXXXX") || exit 1; trap 'rm -rf "$$tmp"' EXIT; \
+	$(PLANTUML) -tsvg --output-dir "$$tmp" $(SOURCES) && \
+	for svg in "$$tmp"/*.svg; do \
+		$(RSVG_CONVERT) -f pdf -o "$(OUT)/$$(basename "$$svg" .svg).pdf" "$$svg" || exit 1; \
+	done
+
+# APP_DIR picks the checkout whose app is shown, e.g. the main checkout with changes that are not committed yet
+APP_DIR ?= $(CURDIR)
+
+screenshots: ## Take the chapter 6 screenshots of the app into text/diagrams/design (set APP_DIR for another checkout)
+	APP_DIR="$(APP_DIR)" bash text/screenshots/run.sh
+
+# On macOS, biber from TeX Live starts by unpacking its own Apple Silicon copy with "lipo -extract_family".
+# Newer Command Line Tools do not have that option, so biber fails before it reads any file.
+# In that case the recipe unpacks the copy with "lipo -thin" into text/out, and latexmk uses it.
+# The copy is made again when TeX Live updates biber.
 text: ## Build the thesis PDF into text/out
 	mkdir -p text/out
-	cd text && uv run --no-project --python 3.13 -- latexmk -pdf -outdir=out thesis.tex
+	@BIBER=biber; \
+	if [ "$(UNAME)" = "Darwin" ] && ! biber --version >/dev/null 2>&1; then \
+		BIBER="$(CURDIR)/text/out/biber-thin"; \
+		SOURCE="$$(command -v biber)"; \
+		[ "$$BIBER" -nt "$$SOURCE" ] || lipo -thin $(ARCH) -output "$$BIBER" "$$SOURCE" || exit 1; \
+		echo "biber does not start, so the build uses $$BIBER"; \
+	fi; \
+	cd text && uv run --no-project --python 3.13 -- latexmk -pdf -outdir=out -e "\$$biber='$$BIBER %O %S'" thesis.tex
