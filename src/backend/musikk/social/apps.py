@@ -6,4 +6,5 @@ class SocialConfig(AppConfig):
     name = "social"
 
     def ready(self):
+        import social.signals  # noqa: F401
         import social.ws  # noqa: F401

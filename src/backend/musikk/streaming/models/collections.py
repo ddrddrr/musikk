@@ -1,4 +1,5 @@
 from base.models import BaseModel
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models, transaction
 from utils.paths import deafult_image_path
 
@@ -70,6 +71,12 @@ class Collection(BaseModel):
         "users.BaseUser",
         through="streaming.CollectionCredit",
         related_name="collections",
+    )
+
+    publications = GenericRelation(
+        "social.Publication",
+        content_type_field="created_for_type",
+        object_id_field="created_for_id",
     )
 
     objects = CollectionManager()

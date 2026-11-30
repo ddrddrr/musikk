@@ -47,4 +47,9 @@ class Publication(UserContent):
 
     class Meta(UserContent.Meta):
         db_table = "publications"
-        # indexes =
+        indexes = [
+            models.Index(
+                fields=["created_for_type", "created_for_id"],
+                name="publication_created_for_idx",
+            )
+        ]

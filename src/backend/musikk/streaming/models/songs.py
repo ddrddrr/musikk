@@ -1,6 +1,7 @@
 from base.models import BaseModel
 from django.apps import apps
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models, transaction
 from users.models import UserRole
 from utils.paths import deafult_image_path
@@ -76,6 +77,12 @@ class BaseSong(BaseModel):
     source_bitrate = models.IntegerField(null=True, blank=True)
     loudness_lufs = models.FloatField(null=True, blank=True)
     true_peak_dbtp = models.FloatField(null=True, blank=True)
+
+    publications = GenericRelation(
+        "social.Publication",
+        content_type_field="created_for_type",
+        object_id_field="created_for_id",
+    )
 
     objects = BaseSongManager()
 

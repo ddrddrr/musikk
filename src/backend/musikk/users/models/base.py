@@ -1,6 +1,7 @@
 from base.models import BaseModel
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 from django.utils.crypto import get_random_string
 from utils.paths import deafult_image_path
@@ -55,6 +56,12 @@ class BaseUser(BaseModel, AbstractBaseUser, PermissionsMixin):
 
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+
+    feed_publications = GenericRelation(
+        "social.Publication",
+        content_type_field="created_for_type",
+        object_id_field="created_for_id",
+    )
 
     @property
     def is_artist(self) -> bool:
