@@ -12,6 +12,8 @@ from streaming.api.v1.serializers.validators import validate_authors
 from streaming.models.collections import Collection, CollectionCredit, CollectionType
 from streaming.models.songs import CollectionSong, SongStatus
 
+CREATABLE_COLLECTION_TYPES = (CollectionType.PLAYLIST, CollectionType.ALBUM)
+
 
 def collection_optimizations(qs: QuerySet) -> QuerySet:
     """Prefetch credits so `get_authors` doesn't fetch authors per-obj"""
@@ -102,6 +104,17 @@ class CollectionCreateSerializer(BaseModelSerializer):
             **BaseModelSerializer.Meta.extra_kwargs,
         }
 
+    def validate_type(self, value):
+        allowed_types = ", ".join(
+            collection_type.label.lower()
+            for collection_type in CREATABLE_COLLECTION_TYPES
+        )
+        if value not in CREATABLE_COLLECTION_TYPES:
+            raise serializers.ValidationError(
+                f"Only the following collection types can be created: {allowed_types}."
+            )
+        return value
+
     def create(self, validated_data):
         author_uuids = validated_data.pop("authors", None)
         user = self.context["request"].user
@@ -136,6 +149,12 @@ class CollectionUpdateSerializer(BaseModelSerializer):
         ]
 
     def validate(self, attrs):
+        is_unpublishing = attrs.get("draft") is True and not self.instance.draft
+        if is_unpublishing:
+            raise serializers.ValidationError(
+                {"draft": "A published collection cannot become a draft again."}
+            )
+
         is_publishing = (
             "draft" in attrs and attrs["draft"] is False and self.instance.draft
         )

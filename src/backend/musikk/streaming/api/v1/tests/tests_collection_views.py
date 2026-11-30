@@ -119,6 +119,19 @@ class TestCollectionCreateView(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_create_liked_songs_or_history_returns_400(self):
+        url = reverse("api:collection-list-create")
+        for collection_type in (CollectionType.LIKED, CollectionType.HISTORY):
+            with self.subTest(collection_type=collection_type):
+                title = fake.uuid4()
+                payload = {"title": title, "type": collection_type}
+                request = self.factory.post(url, payload, format="multipart")
+                force_authenticate(request, user=self.artist)
+                response = CollectionListCreateView.as_view()(request)
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertFalse(Collection.objects.filter(title=title).exists())
+
 
 class TestCollectionRetrieveView(TestCase):
     def setUp(self):
@@ -359,31 +372,49 @@ class TestCollectionSongListCreateView(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
         self.artist = BaseUserFactory()
+        self.playlist = CollectionFactory(private=False, type="playlist", songs=[])
+        CollectionCredit.objects.create(collection=self.playlist, author=self.artist)
 
-    def test_add_song_to_playlist_as_author(self):
-        song = BaseSongFactory()
-        target_collection = CollectionFactory(private=False, type="playlist", songs=[])
-        CollectionCredit.objects.create(
-            collection=target_collection, author=self.artist
-        )
-
+    def _add_to_playlist(self, song):
         url = reverse(
             "api:collection-song-list-create",
-            kwargs={"collection_uuid": target_collection.uuid},
+            kwargs={"collection_uuid": self.playlist.uuid},
         )
         request = self.factory.post(url, {"song_uuid": str(song.uuid)}, format="json")
         force_authenticate(request, user=self.artist)
-        response = CollectionSongListCreateView.as_view()(
-            request, collection_uuid=target_collection.uuid
+        return CollectionSongListCreateView.as_view()(
+            request, collection_uuid=self.playlist.uuid
         )
+
+    def test_add_song_to_playlist_as_author(self):
+        song = BaseSongFactory()
+        CollectionFactory(type="album", private=False, draft=False, songs=[song])
+
+        response = self._add_to_playlist(song)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["song_uuid"], str(song.uuid))
         self.assertTrue(
-            CollectionSong.objects.filter(
-                collection=target_collection, song=song
-            ).exists()
+            CollectionSong.objects.filter(collection=self.playlist, song=song).exists()
         )
+
+    def test_add_song_that_other_users_cannot_see_returns_404(self):
+        hidden_albums = {
+            "draft album": {"private": False, "draft": True},
+            "private album": {"private": True, "draft": False},
+        }
+        for case, album_fields in hidden_albums.items():
+            with self.subTest(case=case):
+                song = BaseSongFactory()
+                album = CollectionFactory(type="album", songs=[song], **album_fields)
+                CollectionCredit.objects.create(collection=album, author=self.artist)
+
+                response = self._add_to_playlist(song)
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertFalse(
+                    self.playlist.collectionsongs.filter(song=song).exists()
+                )
 
 
 def _audio_info() -> AudioStreamInfo:
@@ -802,6 +833,17 @@ class TestCollectionPublishViaPatch(TestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         album.refresh_from_db()
         self.assertTrue(album.draft)
+
+    def test_published_album_cannot_become_draft(self):
+        album = CollectionFactory(type="album", draft=False, songs=[])
+        CollectionCredit.objects.create(collection=album, author=self.author)
+
+        response = self._patch(album, self.author, {"draft": "true"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("draft", response.data["errors"])
+        album.refresh_from_db()
+        self.assertFalse(album.draft)
 
     def test_patch_other_fields_does_not_trigger_publish_check(self):
         songs = [BaseSongFactory(status=SongStatus.PROCESSING)]

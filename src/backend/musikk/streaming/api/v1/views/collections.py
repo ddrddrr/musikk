@@ -332,8 +332,11 @@ class CollectionSongListCreateView(APIView):
         if collection.type == CollectionType.ALBUM:
             return self._create_album_song(request, collection)
 
-        song_uuid = request.data.get("song_uuid")
-        base_song_inst = get_object_or_404(BaseSong, uuid=song_uuid)
+        # a playlist can be public, so it holds only songs that every user can see
+        base_song_inst = get_object_or_404(
+            BaseSong.objects.published().in_public_published_album(),
+            uuid=request.data.get("song_uuid"),
+        )
         collection_song_inst = CollectionSong.objects.create(
             collection=collection, song=base_song_inst
         )
