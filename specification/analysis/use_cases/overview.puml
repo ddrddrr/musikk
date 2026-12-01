@@ -1,0 +1,82 @@
+@startuml
+
+!include ../../_style.puml
+left to right direction
+
+' Layout overrides for a wide, short figure. Columns from left to right:
+' Attach, Social and Communication, the three actors, Playback, Account,
+' and Library and Search. There is no system boundary, because Graphviz
+' cannot put the User actor between two columns of packages inside one.
+' A smaller nodesep puts the Artist head on the arrow head under User.
+skinparam linetype polyline
+skinparam nodesep 22
+skinparam ranksep 12
+
+actor User as user
+actor Artist as artist
+actor "Anonymous\nUser" as anon
+
+package "Social" {
+  usecase "Follow or unfollow\nUser" as UC_FOLLOW
+  usecase "View User Profile" as UC_PROFILE
+  usecase "View Friend Activity" as UC_FRIEND
+  usecase "Browse new Collections" as UC_NEW_COLL
+}
+
+package "Communication" {
+  usecase "Browse Feed" as UC_FEED
+  usecase "Post on Feed" as UC_POST
+  usecase "Comment on\nCollection or Song" as UC_COMMENT
+  usecase "Chat with Friends" as UC_CHAT
+  usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+}
+
+package "Playback" {
+  usecase "Play music" as UC_PLAY
+  usecase "Manage Playback\nQueue" as UC_QUEUE
+  usecase "Switch Active\nPlayback Device" as UC_SWITCH
+}
+
+package "Library and Search" {
+  usecase "Search" as UC_SEARCH
+  usecase "Manage library\nand Playlists" as UC_LIB
+  usecase "Upload Album" as UC_UPLOAD
+}
+
+package "Account" {
+  usecase "Edit User Profile" as UC_EDIT
+  usecase "Sign up" as UC_SIGNUP
+  usecase "Log in" as UC_LOGIN
+}
+
+UC_FOLLOW -- user
+UC_PROFILE -- user
+UC_FRIEND -- user
+UC_NEW_COLL -- user
+UC_FEED -- user
+UC_POST -- user
+UC_COMMENT -- user
+UC_CHAT -- user
+
+UC_ATTACH ..> UC_POST : <<extend>>
+UC_ATTACH ..> UC_COMMENT : <<extend>>
+UC_ATTACH ..> UC_CHAT : <<extend>>
+
+user -- UC_PLAY
+user -- UC_QUEUE
+user -- UC_SWITCH
+user -- UC_SEARCH
+user -- UC_LIB
+user -- UC_EDIT
+
+' One dash keeps Artist in the User column, below User. Same arrow as artist --|> user.
+user <|- artist
+artist -- UC_UPLOAD
+
+' The hidden link keeps Sign up and Log in in the column after User,
+' so Anonymous User lands in the User column.
+anon -- UC_SIGNUP
+anon -- UC_LOGIN
+user -[hidden]- UC_SIGNUP
+
+@enduml

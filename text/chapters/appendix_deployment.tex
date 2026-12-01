@@ -1,0 +1,133 @@
+\chapter{Deployment}\label{app:deployment}
+This appendix gives the steps for running the application from its source code on a new machine, with the same Docker setup as musikk.stream.
+The \path{README.md} file in the root folder of the source code has the same steps, plus the development setup.
+
+\section{Versions}
+Table~\ref{tab:versions} lists the versions of the main libraries and tools used.
+The Backend packages are listed in \path{src/backend/uv.lock}, and the Frontend packages in \path{src/frontend/musikk/package-lock.json}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Versions of the main tools and libraries}
+    \label{tab:versions}
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Part} & \textbf{Version} \\
+        \midrule
+        Python & 3.14 \\
+        Django & 5.2 \\
+        Django REST framework & 3.16 \\
+        Channels & 4.3 \\
+        Celery & 5.6 \\
+        PostgreSQL & 17 \\
+        Redis & 8.0 \\
+        FFmpeg & 8.0.1, with fdk-aac 3.0.0 \\
+        Shaka Packager & 3.4.2 \\
+        Node.js (only to build the Frontend) & 22 \\
+        React & 19.2 \\
+        TypeScript & 5.9 \\
+        Shaka Player & 4.16 \\
+        Caddy & 2.10 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Supported Platforms}
+The application runs on these platforms:
+\begin{itemize}
+    \item Debian and Ubuntu, on x86\_64 and arm64,
+    \item macOS on Apple Silicon,
+    \item Windows through WSL2 only.
+\end{itemize}
+On Windows, the source code has to be cloned with the git inside WSL into the Linux file system,
+for example into \path{~/musikk}, and not into a folder under \path{/mnt/c}.
+Every command runs in the WSL shell, because PowerShell and cmd are not supported.
+Other Linux distributions and Podman were not tested.
+
+\section{Steps}
+Follow these steps to run the application locally.
+The section \hyperref[sec:public_server]{Public Server} lists the changes for a public server.
+Each \texttt{make} target wraps one \texttt{docker compose} command in the \path{Makefile},
+so the \texttt{make} tool is optional.
+\begin{enumerate}
+    \item Install Docker:
+    \begin{itemize}
+        \item macOS on Apple Silicon: Docker Desktop.
+        \item Windows: WSL2 with Ubuntu, and either Docker Desktop with the WSL integration turned on,
+        or Docker Engine installed inside WSL\@.
+        \item Debian and Ubuntu: Docker Engine with the Compose plugin from the repository of Docker.\footnote{\url{https://docs.docker.com/engine/install/}}
+        If \texttt{docker} needs \texttt{sudo} on the machine, put \texttt{sudo} before the commands below.
+    \end{itemize}
+
+    \item\label{step:deploy_env} In the root folder of the source code, create the environment file:
+\begin{minted}{bash}
+cp .env-docker-example .env.prod
+\end{minted}
+    All containers read their settings from this file.
+    Its values work on a local machine without changes.
+
+    \item\label{step:deploy_start} Build the images and start the containers:
+\begin{minted}{bash}
+make run-local-docker
+# or: docker compose --env-file .env.prod -f docker-compose-prod.yml up --build
+\end{minted}
+    The first start builds the images and compiles FFmpeg from source with \texttt{libfdk\_aac}.
+    This takes 10 to 15 minutes and needs about 2\,GB of memory.
+    Later starts take a few seconds.
+    The image of the Server is built on the machine and not taken from a registry,
+    because its FFmpeg build combines \texttt{libfdk\_aac} with code under the GPL, and such a build cannot be redistributed~\parencite{ffmpeg_aac,ffmpeg_configure}.
+    Keep this terminal open and run the next commands in a second one.
+
+    \item\label{step:deploy_seed} Fill the Database with sample data:
+\begin{minted}{bash}
+make run-local-docker-seed
+# or: docker compose --env-file .env.prod -f docker-compose-prod.yml \
+#       exec server python manage.py initmodels
+\end{minted}
+    The command creates Users, Artists, Songs with audio, Albums, Playlists, Posts, and Chats.
+    It prints one line for each account it creates,
+    for example \texttt{artist: <email> / <password>}.
+    On the first run, the command also generates sample audio files with FFmpeg and processes them like uploaded Songs.
+
+    \item Open \path{http://localhost} and log in with one of the printed accounts.
+    A new User can also sign up, and with the switch ``I'm an artist'' turned on, the new account is an Artist.
+    The application sends no emails in this setup, so a new account works right away.
+
+    \item Check the upload and Playback.
+    Log in as an Artist, click ``Upload'' in the header, and fill in the details of the Album.
+    On the next page, enter a title for the Song, add a WAV or FLAC file, and click ``Upload Songs''.
+    When the Song is ready, click ``Create Album'', which publishes the Album, and play the Song.
+    Open the application in a second tab: its Devices list in the player bar shows both tabs,
+    and the second tab follows the position of the first one.
+
+    \item Stop the containers with Ctrl+C in the first terminal, or with \texttt{make run-local-docker-down}.
+    The data stays, and \texttt{make run-local-docker} starts the application again.
+    The command \texttt{make run-local-docker-reset} also deletes the Database and the uploaded files.
+\end{enumerate}
+If port 80 or 443 is already taken, \texttt{HTTP\_PORT} or \texttt{HTTPS\_PORT} in \path{.env.prod} sets another port,
+for example \texttt{HTTP\_PORT=8080} or \texttt{HTTPS\_PORT=8443}.
+With \texttt{HTTP\_PORT=8080}, the application is at \path{http://localhost:8080}.
+
+\section{Public Server}\label{sec:public_server}
+A public deployment needs a domain that points to the server, open ports 80 and 443,
+and an account with a mail service, such as Mailgun.
+The steps are the same as on a local machine, with these changes:
+\begin{itemize}
+    \item Step~\ref{step:deploy_env} copies \path{.env-server-example} instead of \path{.env-docker-example}.
+    Every value that this file marks with \texttt{!!!SET} gets a new value:
+    \texttt{SECRET\_KEY}, \texttt{SIGNUP\_PASSWORD}, the passwords of the Database and Redis, and the key of the mail service.
+    When \texttt{SIGNUP\_PASSWORD} is set, the sign-up form asks for it, so only people with the password can create an account.
+    \texttt{EMAIL\_DELIVERY\_BACKEND} selects the mail service, which is Mailgun in this file.
+    A value must not contain \texttt{\$}, because Docker Compose reads it as the start of a variable.
+    \item The file has the domain musikk.stream in \texttt{SERVICE\_URL}, \texttt{FRONTEND\_URL}, and \texttt{DJANGO\_ALLOWED\_HOSTS}.
+    Another domain goes into these values and into the first line of \path{src/frontend/Caddyfile.prod}.
+    The Proxy then gets the TLS certificate for the domain automatically.
+    The mail values \texttt{MAILGUN\_SENDER\_DOMAIN}, \texttt{DEFAULT\_FROM\_EMAIL}, and \texttt{SERVER\_EMAIL} use mail.musikk.stream,
+    which changes to a domain that is verified with the mail service.
+    \item The file leaves out the lines that turn off secure cookies, the redirect to HTTPS, and the email confirmation.
+    It also leaves out the line that selects the configuration of the Proxy for a local run.
+    Without these lines, the secure defaults apply, so a new User has to confirm the email address before the first login.
+    \item Step~\ref{step:deploy_start} runs the \texttt{docker compose} command with \texttt{up -d --build} instead of \texttt{up --build},
+    which starts the containers in the background.
+    \item Step~\ref{step:deploy_seed} is optional.
+\end{itemize}

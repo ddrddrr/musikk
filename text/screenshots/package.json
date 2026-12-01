@@ -1,0 +1,8 @@
+{
+    "name": "musikk-screenshots",
+    "private": true,
+    "description": "Takes the chapter 6 screenshots, see run.sh",
+    "dependencies": {
+        "playwright": "1.57.0"
+    }
+}

@@ -1,0 +1,33 @@
+\chapter{Features Needed for Production Use}\label{app:wont_have}
+Four standard features were left out of the scope of the thesis, because its goal does not require them~(\hyperref[sec:left_out]{Won't Have Features} in \chapterref{ch:specification}).
+This appendix describes what each of them would involve if the application became a public service.
+
+\section{Recommendation Engine}
+A recommendation engine learns either from the History of many Users or from data that describes Songs, such as their genre~\parencite{recommender_survey,spotify_recommendations}.
+In a public service with many Users, an engine of the first kind could learn from the History that the application already keeps for every User.
+An engine of the second kind would need such data for every Song, and the application does not collect it.
+
+\section{Offline Playback}
+For offline Playback, the browser would have to store the segments and manifests of the Songs that the User downloads.
+It would also need its own copy of the Playback and the Playback Queue, which the Server keeps for all Playback Devices of a User.
+When the network connection returns, the browser would have to merge this copy with the changes made on the other Playback Devices in the meantime.
+In addition, the Server would have to add the Songs played offline to the History of the User.
+
+\section{Licensing}
+On a large streaming service, a distributor or a label delivers the music, and the service pays the royalties to the rights holders through it~\parencite{spotify_getting_music,spotify_royalties}.
+The service can also remove music after a report from a rights holder~\parencite{spotify_ip_policy}.
+
+In this application, Artists upload their Songs themselves, without a distributor or a label.
+A public service would need the four parts that \hyperref[sec:production_readiness]{Production Readiness} in \chapterref{ch:user_testing_improvements} names:
+a check of the rights, terms of use, a way to report a Song, and the payment of royalties.
+Most of this work is legal and organizational rather than technical.
+
+\section{Digital Rights Management}
+Some labels and other content providers require DRM before they put their music on a service~\parencite{apple_10k_2024,amazon_10k_2025}.
+A public service with music from labels would therefore need DRM\@.
+Without it, any logged-in User can save the segments and play them outside the application.
+
+DRM would keep the delivery of the audio as it is, but it would need a license server and one more step in the packaging.
+In a browser, the license server has to be approved by Google for its DRM system Widevine and by Apple for its DRM system FairPlay~\parencite{shaka_packager_widevine,fairplay_streaming}.
+For the packaging step, the Worker could encrypt the segments with Shaka Packager~\parencite{shaka_packager_drm}, which already writes them.
+The Frontend would only have to give Shaka Player the address of the license server~\parencite{shaka_player_drm}.

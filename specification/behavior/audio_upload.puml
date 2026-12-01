@@ -1,58 +1,36 @@
-@startuml AudioUploadFlow
+@startuml
 
 !include ../_style.puml
 
-title Audio upload pipeline (album creation)
+' The upload of one Song into a draft Album, at container level.
+' Source: streaming/api/v1/views/collections.py (the upload view, save then validate at l.362-368),
+' streaming/audio/tasks.py (the task, manifest paths at l.95-108), features/album-upload/api/queries.ts (the reload).
 
-actor Artist as artist
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 200
+autonumber
 
-box "Frontend" #EEF2F8
-participant "AlbumUploadPage" as frontend
-end box
+participant "Frontend" as frontend
+participant "Server" as server
+database "Database" as db
+queue "Redis" as redis
+participant "Worker" as worker
+database "File Storage" as storage
 
-box "Backend" #F8EFE5
-participant "CollectionSongCreateView" as backend
-database "Database" as database
-participant "Celery worker\nconvert_audio" as worker
-participant "AudioProcessingPipeline\n(FFmpeg + Shaka)" as audio_pipeline
-collections "Media storage" as media_storage
-end box
-
-note over backend, worker
-Redis/Django Channels are omitted for brevity
-end note
-
-== Submit ==
-artist -> frontend : drop audio + form
-frontend -> backend : POST /collections/<uuid>/songs\n(multipart, operation_id)
-backend -> backend : write temp file,\nrun validate_audio()
-backend -> database : create draft BaseSong + CollectionSong
-backend -> backend : UploadManager.set_status("queued")
-backend -> worker : enqueue convert_audio\n(song_uuid, file_path,\noperation_id, audio_info)
-backend --> frontend : 202 Accepted\n{ song_uuid, collection_song_uuid }
-
-== Process ==
-worker -->> frontend : ws event "song.upload"\nstatus = "processing"
-frontend -> artist : render status\n("processing")
-worker -> audio_pipeline : run(source, final_storage_dir)
-audio_pipeline -> audio_pipeline : FFmpeg transcode\n(FLAC + AAC variants)
-audio_pipeline -> audio_pipeline : Shaka Packager\n(segments/manifests)
-audio_pipeline -> media_storage : write segments/manifests
-audio_pipeline --> worker : ProcessingResult
-
-== Persist + notify ==
-worker -> database : save BaseSong with draft = False
-note right
-populates mpd, m3u8, duration_ms,
-loudness_lufs, true_peak_dbtp
-end note
-worker -->> frontend : ws event "song.upload"\nstatus = "ready"\npayload { uuid, status, operation_id }
-frontend -> artist : render status\n("ready", song playable)
-
-alt Pipeline or DB error
-worker -> media_storage : delete partial content
-worker -->> frontend : ws event "song.upload"\nstatus = "failed"
-frontend -> artist : render status\n("failed", error shown)
+frontend -> server : POST /collections/<album>/songs\n(file, operation ID)
+server -> storage : save the uploaded file
+server -> server : validate the file
+server -> db : Song with status queued
+server -> redis : the processing task\n(Song ID)
+server --> frontend : 202 Accepted
+worker -> redis : take the task
+worker -> storage : versions, segments,\nmanifests
+alt success
+    worker -> db : status ready,\nmanifest paths, loudness
+else failure
+    worker -> db : status failed
 end
+worker -> frontend : WebSocket event song.upload\n(through Redis and the Server)
+frontend -> server : GET /collections/<album>/songs\n(load the Song statuses again)
 
 @enduml

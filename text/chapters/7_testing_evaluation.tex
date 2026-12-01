@@ -1,0 +1,197 @@
+\chapter{Testing and Evaluation}\label{ch:user_testing_improvements}
+This chapter describes how the application was tested, which requirements of \chapterref{ch:specification} were met, and what could be improved.
+
+
+\section{Functional Testing}\label{sec:functional_testing}
+Each feature on the Backend has automated unit and integration tests.
+The Frontend has no automated tests, and the main use cases were tested by hand
+in Firefox and Chrome on Windows and macOS, and in Safari on macOS\@.
+
+\section{User Testing}\label{sec:user_testing}
+The user test examined whether people who had not seen the application before could use it intuitively and which parts of the interface they found hard to understand.
+
+Each participant completed the test during an online call with the author.
+They shared their screen and performed the tasks in their own browser using the deployed application.
+The author observed and gave a hint only when asked.
+After each task, the participant used a Google Form to record whether they completed it without help, completed it with help, or failed, and to rate its difficulty from 1 (easy) to 5 (hard).
+The form is available online,\footnote{\url{https://docs.google.com/forms/d/19hc0Pa-td0c6V1uaFZowmoxGE1ID0-wfhmEqBcgC0CY/}}
+and the answers are stored in \path{text/testing_survey_results.csv}.
+The \hyperref[app:testing]{User Test Tasks and Backend Tests} appendix gives the wording of the tasks and of the questions after them.
+
+The 11 participants were friends and acquaintances of the author, so they were a convenience sample.
+The calls took place between 14 and 18 May 2026.
+Some issues were fixed between test sessions, so later participants who tried the affected tasks did not encounter them again.
+
+Table~\ref{tab:testing_results} lists the 10 tasks.
+Tasks 1 to 7 and task 10 follow the use cases of Figure~\ref{fig:use_cases_overview},
+and tasks 8 and 9 follow the more detailed use cases of Figures~\ref{fig:use_cases_playback} and~\ref{fig:use_cases_account}.
+For task 4, the participant opened the application in a private browser tab or in another browser,
+which became a second Playback Device.
+Task 10 was optional, because only Artists can upload, and participants chose different roles at sign-up.
+Because the application does not check the rights to the music~(\hyperref[sec:production_readiness]{Production Readiness}),
+this task asked for royalty-free audio\footnote{The task linked to a folder with royalty-free audio files.}
+or the participant's own recordings.
+One participant who had signed up as a User could not try task 10.
+At that time, the form required an answer to every task, so this participant marked the task as failed.
+This answer is left out of the results.
+
+Task 6 needed a second User, so the participants followed the author's account.
+The author then followed each participant back, so the two became Friends.
+Then the author could play a Song, and the participant checked that Friend Activity showed it.
+Chats were tested on the same call, although the form had no task for them.
+The author sent the participant a Chat message, and the participant saw its Notification arrive.
+At the author's request, the participant then opened the Chat from the Notification and replied.
+Friend Activity and the Chat worked for all 11 participants.
+
+Browsing new Collections also had no task of its own.
+However, the application opens in the home view, which lists the newest Playlists and Albums,
+so every participant saw these lists.
+
+\subsection{Results}\label{sec:testing_results}
+Table~\ref{tab:testing_results} shows that most tasks were completed without help and rated as easy.
+Of the 105 attempts, 97 were completed without help, 4 with help, and 4 failed.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Results of the user test}
+    \label{tab:testing_results}
+    \small
+    \begin{tabular}{rP{0.3\textwidth}P{0.12\textwidth}P{0.1\textwidth}P{0.1\textwidth}P{0.14\textwidth}}
+        \toprule
+        & \textbf{Task} & \textbf{Without help} & \textbf{With help} & \textbf{Failed} & \textbf{Difficulty} \\
+        \midrule
+        1 & Sign up, log in, and edit the profile & 9 & 1 & 1 & 1.6 \\
+        \addlinespace
+        2 & Search and play music & 10 & 0 & 1 & 1.5 \\
+        \addlinespace
+        3 & Use the Playback Queue & 10 & 0 & 1 & 1.9 \\
+        \addlinespace
+        4 & Use two tabs and switch the Active Playback Device & 11 & 0 & 0 & 1.5 \\
+        \addlinespace
+        5 & Create a Playlist and add Songs to it & 9 & 1 & 1 & 1.5 \\
+        \addlinespace
+        6 & Follow a User and open the User Profile & 11 & 0 & 0 & 1.2 \\
+        \addlinespace
+        7 & Write a Post, reply to it with a Song, and comment on an Album & 9 & 2 & 0 & 1.8 \\
+        \addlinespace
+        8 & Change the loudness preset & 11 & 0 & 0 & 1.2 \\
+        \addlinespace
+        9 & Log out & 11 & 0 & 0 & 1.0 \\
+        \addlinespace
+        10 & Upload an Album (optional) & 6 & 0 & 0 & 1.5 \\
+        \midrule
+        & All tasks & 97 & 4 & 4 & 1.5 \\
+        \bottomrule
+    \end{tabular} 
+\end{table}
+
+Errors in the application caused three of the four failures and one of the four attempts that were completed with help.
+In task 1, one participant confirmed the email address on a phone and then could not log in,
+and another could not log in with capital letters in the email address.
+In task 2, Safari on a Mac played no audio.
+In task 3, the volume controls stopped working after the participant muted the audio and skipped between Songs.
+In task 5, the participant expected a newly created Playlist to appear in the home view instantly, but it did not.
+The home view loads its lists again only after a short time, so it is not meant to show a new Playlist as soon as it appears.
+The other three attempts completed with help were about finding a feature: where to write a Post, how to add Songs to a Playlist,
+and how to attach a Song.
+
+The extra questions asked about Playback and the upload.
+The audio played smoothly for 10 of the 11 participants, and for the eleventh it did not play at all.
+All 11 participants found the switch of the Active Playback Device to be immediate,
+and the 6 participants who uploaded found the upload reasonably fast or very fast.
+
+\subsection{Issues and Fixes}\label{sec:testing_issues}
+Table~\ref{tab:testing_issues} lists the main issues found during the testing,
+together with what changed after the test.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Issues found in the user test}
+    \label{tab:testing_issues}
+    \small
+    \begin{tabular}{P{0.38\textwidth}cP{0.35\textwidth}}
+        \toprule
+        \textbf{Issue} & \textbf{Participants} & \textbf{Change} \\
+        \midrule
+        A Post could be written only on the User Profile & 2 & A button for a new Post and a tab with the Posts of the User in the view of the global Feed \\
+        \addlinespace
+        Icon buttons had no labels & 1 & Tooltips on the icon buttons \\
+        \addlinespace
+        An email address with capital letters failed at login & 1 & The Backend stores email addresses in lowercase \\
+        \addlinespace
+        Toasts covered the player controls & 2 & Toasts appear at the top \\
+        \addlinespace
+        Safari on a Mac played no audio & 1 & Safari plays the audio without the Web Audio API \\
+        \addlinespace
+        The first tab stopped responding after the switch back to it & 1 & None (could not have been reproduced) \\
+        \addlinespace
+        Only the button that opened the Playback Queue closed it & 3 & Opening another view closes it too \\
+        \addlinespace
+        The three loudness presets were hard to understand & 3 & One switch that turns normalization on or off \\
+        \addlinespace
+        Songs could be added to a Playlist only from the menu of a Song & 2 & None (deliberate design) \\
+        \addlinespace
+        An Artist could not change the order of the Songs in an Album or delete an Album & 1 & Artists can delete an Album, but not change the order of its Songs \\
+        \addlinespace
+        The red background was hard on the eyes & 2 & The settings view uses the colors of the rest of the application \\
+        \addlinespace
+        The main screen was crowded & 1 & None \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Three participants commented on the loudness presets of task 8, and their comments disagreed.
+One heard no change at all, one heard no difference between normal and loud, and one heard none between quiet and normal.
+Hence the participants could not tell what each preset did.
+Therefore, the three presets were replaced by one switch that turns normalization on or off,
+which is easier to understand.
+
+
+\section{Production Readiness}\label{sec:production_readiness}
+The application meets all Must Have and Should Have requirements of \chapterref{ch:specification} except two.
+Functional requirement~\ref{fr:loudness} is met only in part, because loudness normalization does not work in Safari.
+Non-functional requirement~\ref{nfr:mobile} is not met, because the application works only in desktop browsers.
+On a phone, it shows a page that says that phones are not supported.
+However, these requirements cover only what the goal of the thesis needs, and a public service needs more.
+
+The largest missing part is the handling of the rights to the music.
+The application assumes that Artists upload only music that they hold the rights to.
+The application does not check music rights, offer terms of use, provide a way to report a Song, or pay royalties.
+On the deployed server, only people who know the sign-up password can sign up.
+This password limits who can upload, but it does not check the rights to the music.
+Moreover, some labels would put their music on the service only with DRM~\parencite{amazon_10k_2025,apple_10k_2024}.
+The \hyperref[app:wont_have]{Features Needed for Production Use} appendix describes the work that licensing and DRM would need.
+
+The way the application is run is also limited.
+All application services run on a single server without replication, so the whole application stops for all Users when this server fails.
+No load test was run, so the number of Users that this machine can serve is not known.
+The application has no error reporting and no metrics, so errors are found only in the logs on the server.
+Moreover, the deployment makes no backups of the Database or the uploaded files,
+so a failure of the server's disk would lose all data.
+
+The protections described in \hyperref[sec:security]{Security} in \chapterref{ch:implementation}
+also do not fully follow the OWASP guidelines~\parencite{owasp_cheatsheets}:
+\begin{itemize}
+    \item Uploaded images are stored unencoded~\parencite{owasp_file_upload}.
+    \item The Proxy sends no Content Security Policy and no Strict-Transport-Security header~\parencite{owasp_http_headers}.
+    \item Nothing scans the dependencies or the container images for known vulnerabilities~\parencite{owasp_dependency,owasp_docker}.
+\end{itemize}
+
+Finally, the interface of the application is only in English.
+
+
+\section{Further Improvements}\label{sec:improvements}
+Apart from the features left out in \hyperref[sec:left_out]{Won't Have Features} in \chapterref{ch:specification},
+the application could be improved in these ways:
+\begin{itemize}
+    \item End-to-end tests of the main use cases in Chrome, Firefox, and Safari.
+    Without them, a change that breaks a use case in one browser is noticed only in a manual test or by a User.
+    \item A mobile layout, or a mobile app that uses the same HTTP API~(\hyperref[sec:application_type]{Application Type} in \chapterref{ch:planning}),
+    would let Users listen on their phones.
+    \item The dialog for an Attachment could offer the Songs that the User recently liked or played, before the User types a name.
+    \item\label{subsec:imp_clock} A passive Playback Device could estimate the position more precisely.
+    Its estimated position is behind the real one by the time that a snapshot takes to arrive~(\hyperref[sec:playback]{Playback on Several Playback Devices}).
+    The Frontend could measure this time against the clock of the Server, as the Network Time Protocol does~\parencite{rfc5905_ntp}.
+    \item With more Users, a content delivery network could serve the audio files, because the Proxy serves them as static files.
+    The login check of the Proxy would then have to move to signed cookies.
+\end{itemize}

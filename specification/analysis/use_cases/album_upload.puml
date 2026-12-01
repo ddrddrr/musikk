@@ -1,0 +1,35 @@
+@startuml
+
+!include ../../_style.puml
+left to right direction
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 40
+
+actor Artist as artist
+
+package "Album Upload" {
+  usecase "Upload Album" as UC_UPLOAD_ALBUM
+  usecase "Create draft Album\n(title, description,\ncover, private)" as UC_DRAFT
+  usecase "Upload Songs" as UC_UPLOAD_SONGS
+  usecase "Publish Album" as UC_PUBLISH
+  usecase "Retry failed Song" as UC_RETRY
+
+  note right of UC_PUBLISH
+    Only when every Song
+    is processed.
+  end note
+}
+
+artist -- UC_UPLOAD_ALBUM
+
+UC_UPLOAD_ALBUM ..> UC_DRAFT : <<include>>
+UC_UPLOAD_ALBUM ..> UC_UPLOAD_SONGS : <<include>>
+UC_UPLOAD_ALBUM ..> UC_PUBLISH : <<include>>
+UC_UPLOAD_SONGS <.. UC_RETRY : <<extend>>
+
+' Hidden links stack the three steps in the order they happen.
+UC_PUBLISH -[hidden]> UC_UPLOAD_SONGS
+UC_UPLOAD_SONGS -[hidden]> UC_DRAFT
+
+@enduml

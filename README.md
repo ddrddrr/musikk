@@ -62,7 +62,7 @@ The `make` targets are short forms of the commands in the [`Makefile`](Makefile)
    Without `make`: `docker compose --env-file .env.prod -f docker-compose-prod.yml exec server python manage.py initmodels`.
 
    The command creates users, artists, songs with audio, albums, playlists, posts and chats.
-   Near the start of its output it prints one line for each account created (and they could be used), for example `artist: <email> / <password>`.
+   It prints one line for each account it creates, for example `artist: <email> / <password>`.
    [Sample data](#sample-data) lists its options.
 
 5. **Open** `http://localhost` and log in with one of the printed accounts. You can also sign up. The app sends no
@@ -85,7 +85,7 @@ Requirements:
 - Docker, for Postgres and Redis
 - Python 3.14
 - [uv](https://docs.astral.sh/uv/) for the backend packages
-- Node 22.12 or newer and npm for the frontend packages. Vite 7.3 needs this Node version.
+- Node 22.12 or newer and npm for the frontend packages
 - FFmpeg and Shaka Packager for audio uploads and sample audio. See [Native binaries](#native-binaries) below.
 
 Steps:
@@ -145,11 +145,12 @@ Instead of step 2, run these commands. The backend and the frontend each need th
 
 #### Environment variables
 
-The backend and the frontend read their settings from environment variables. They do not read `.env` themselves, so
-the variables from `.env` must be set in the shell where you start them. Any tool that loads a `.env` file into the
-shell works, e.g. [direnv](https://direnv.net/). It loads the variables when you enter the project folder, and unloads
-them when you leave. The `.envrc` in the project root tells direnv to load `.env`. Install direnv and hook it into
-your shell as the direnv website describes, then run in the project root:
+The backend reads `.env` from the project folder by itself. Variables that are set in the shell take priority over
+`.env`. The frontend dev server and the `make` targets do not read `.env`, so the variables from it must be set in the
+shell where you run them. Any tool that loads a `.env` file into the shell works, e.g. [direnv](https://direnv.net/).
+It loads the variables when you enter the project folder, and unloads them when you leave. The `.envrc` in the project
+root tells direnv to load `.env`. Install direnv and hook it into your shell as the direnv website describes, then run
+in the project root:
 
 ```
 direnv allow
@@ -189,9 +190,12 @@ chats, messages and notifications. It prints the email and password of every acc
 
 The songs get real audio. On the first run, the command generates sample audio files with FFmpeg and processes them
 like uploaded songs. Later runs reuse these files. In dev mode they are in `src/backend/musikk/samples/generated/`.
-To get new files, delete this folder before the next run.
+To get new files, delete this folder before the next run. In the Docker stack the files are inside the server
+container, so `make run-local-docker-down` deletes them.
 
-The `clearmodels` command deletes the sample data again.
+The `clearmodels` command deletes all users, songs, albums, playlists, publications and chats, also the ones that
+`initmodels` did not create, such as accounts made through sign-up and uploaded albums. It also deletes the generated
+audio files, so the next `initmodels` run generates them again.
 
 In the Docker stack:
 

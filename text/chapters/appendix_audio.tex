@@ -1,0 +1,149 @@
+\chapter{Audio Processing Pipeline Details}\label{app:audio_details}
+This appendix describes how an uploaded Song is checked and prepared~(\hyperref[sec:album_upload]{Album Upload} in \chapterref{ch:implementation}).
+Its sections follow the order of the processing: file checks, audio conversion, encoding, loudness measurement, and segment creation.
+
+
+\section{Validation of Uploaded Audio}\label{app:audio_checks}
+The Server checks each uploaded file inside the upload request (step 3 in Figure~\ref{fig:album_upload}).
+It first checks the size of the file.
+Then it reads the properties of the audio with FFprobe, a tool that comes with FFmpeg,
+and rejects a file that does not contain exactly one audio stream.
+Raw audio storage grows linearly with duration, sample rate, channel count, and bit depth,
+so the limits together bound the worst-case storage and encoding time of a single upload:
+\begin{itemize}
+    \item \textbf{Format}. The file has to be WAV, FLAC, MP4 (including M4A), MP3, Ogg, AIFF, or raw AAC\@.
+    FFmpeg and FFprobe open no other formats, because the support for less common formats was not tested.
+    \item \textbf{Codec}. A container can hold different codecs (for example, an MP4 file can hold AAC or ALAC),
+    so the codec that FFprobe reports must also be PCM, FLAC, ALAC, MP3, Vorbis, Opus, or AAC\@.
+    The list only covers popular codecs.
+    \item \textbf{File size: 2\,GB}. Roughly a 2-hour 24-bit, 48\,kHz stereo WAV\@.
+    The number is arbitrary, but real music files usually stay well below this,
+    so the limit mostly guards against accidental or malicious oversize uploads.
+    \item \textbf{Duration: up to 7200\,s (2\,h)}. This limit covers DJ sets and long mixes
+    while keeping the upload and encoding time reasonable.
+    \item \textbf{Sample rate: up to 384\,kHz}. The upper bound matches the highest rate
+    in the supported sample rate families~(\hyperref[app:audio_conversion]{Conversion}).
+    \item \textbf{Channel count: 1 to 8}. This limit covers mono through 7.1 surround,
+    which is the practical upper bound for source audio.
+\end{itemize}
+The Frontend also checks the type and the size of the file before the upload,
+so a wrong file is rejected before it is sent.
+The Worker stops preparing a Song after 30 minutes and marks it as failed.
+This limit is arbitrary and was not tested against the longest files.
+
+
+\section{Conversion}\label{app:audio_conversion}
+Before the encoding, the Worker converts the channels and the sample rate of the audio
+with a chain of FFmpeg filters.
+
+The conversion outputs mono or stereo audio.
+Mono uploads remain mono because upmixing would increase file size without adding information, while stereo uploads remain stereo.
+Sources with three or more channels are downmixed to stereo by adding
+\texttt{aresample=out\_chlayout=stereo} to the FFmpeg filter chain.
+
+The conversion uses two base rates, 44.1\,kHz and 48\,kHz.
+AES5, a standard of the Audio Engineering Society, recommends 48\,kHz for professional audio and accepts 44.1\,kHz for some consumer uses~\parencite{aes5}.
+The conversion resamples a source at 2, 4, or 8 times one of these rates down to that rate.
+Any other rate above 44.1\,kHz becomes 44.1\,kHz.
+Files below 44.1\,kHz are left as they are, since upsampling adds no information.
+Resampling is done by adding \texttt{aresample=<rate>} to the FFmpeg filter chain of all versions, FLAC included.
+
+Higher rates were not kept, because they would not noticeably improve any version.
+A rate of 44.1\,kHz already holds every frequency up to 22.05\,kHz~\parencite{shannon_sampling},
+and people hear only up to about 20\,kHz, less with age~\parencite{hearing_range}.
+\begin{itemize}
+    % TODO: check the Reiss wording and add a page number from the AES PDF.
+    \item In the FLAC version, a higher rate would keep sound above 22.05\,kHz.
+    In listening tests, listeners distinguished such audio from 44.1 or 48\,kHz audio only slightly more often than chance, mostly when they were trained~\parencite{hires_meta_analysis}.
+    The FLAC version would also usually be larger~\parencite{lavry_sample_rate}.
+    \item In the AAC versions, a higher rate would add nothing,
+    because \texttt{libfdk\_aac} removes the highest frequencies by default~\parencite{ffmpeg_aac}.
+\end{itemize}
+
+The AAC versions are converted to signed 16-bit samples,
+because \texttt{libfdk\_aac}, the encoder of the AAC versions, does not accept higher-precision sample formats.
+The FLAC version keeps the bit depth of the upload, up to 24 bits.
+
+
+\section{Encoded Versions}\label{app:audio_versions}
+Table~\ref{tab:audio_versions} lists the versions that the Worker encodes.
+The bitrates were chosen from a published evaluation of audio codecs and the quality levels that Spotify offers~\parencite{codec_evaluation_2,spotify_codecs,apple_hls_specs_audio,mdn_aac}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{The encoded versions of a Song}
+    \label{tab:audio_versions}
+    \begin{tabular}{llP{0.5\textwidth}}
+        \toprule
+        \textbf{Codec} & \textbf{Bitrate} & \textbf{Encoded for} \\
+        \midrule
+        FLAC & lossless & Lossless uploads \\
+        \addlinespace
+        HE-AACv2$^a$ & 24\,kbps & All uploads \\
+        \addlinespace
+        AAC & 96\,kbps & Lossless uploads, and lossy uploads of at least 96\,kbps \\
+        \addlinespace
+        AAC & 160\,kbps & Lossless uploads, and lossy uploads of at least 160\,kbps \\
+        \addlinespace
+        AAC & 320\,kbps & Lossless uploads, and lossy uploads of at least 320\,kbps \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \footnotesize
+    $^a$~HE-AAC for mono uploads, because the parametric stereo of HE-AACv2 needs two channels~\parencite{ffmpeg_aac}.
+\end{table}
+
+Every lossy upload is encoded to AAC, and each encoding loses more audio information~\parencite{generation_loss}.
+The pipeline therefore omits FLAC and AAC versions above the upload's bitrate, since they would be larger without sounding better.
+If FFprobe reports no bitrate, the pipeline assumes 128\,kbps.
+
+FFmpeg comes with several AAC encoders, and three of them were compared:
+\begin{itemize}
+    \item \texttt{aac\_at} uses Apple's AAC encoder, which a listening test from 2020 rated higher than \texttt{libfdk\_aac} at 128\,kbps~\parencite{aac_codec_cmp_2}.
+    However, it was not chosen, because then the Server could run only on Apple computers.
+    It needs Apple's AudioToolbox, which is normally available only on macOS~\parencite{ffmpeg_aac},
+    and the license of macOS allows it to run only on Apple-branded computers~\parencite{aac_at_licensing}.
+    \item \texttt{aac} is FFmpeg's own AAC encoder.
+    It was also rejected, because two listening tests from 2020 rated it lower than \texttt{libfdk\_aac} at 96 and 128\,kbps~\parencite{aac_codec_cmp_1,aac_codec_cmp_2}.
+    FFmpeg 9.1 improved \texttt{aac} in November 2026~\parencite{ffmpeg_changelog,ffmpeg_releases}, but the Server builds FFmpeg 8.0.1.
+    \item \texttt{libfdk\_aac} was chosen.
+    However, the image of the Server includes FFmpeg built with both \texttt{libfdk\_aac} and code under the GNU General Public License~(GPL),
+    and the license of \texttt{libfdk\_aac} is not compatible with the GPL~\parencite{ffmpeg_aac}.
+    Such a build cannot be redistributed~\parencite{ffmpeg_configure},
+    so no binary or Docker image that includes it can be made public or sent to other devices.
+    Hence the image of the Server is built on the machine that runs it~(\hyperref[app:deployment]{Deployment}).
+\end{itemize}
+For FLAC, FFmpeg provides a single \texttt{flac} encoder, which is used directly~\parencite{ffmpeg_flac}.
+
+All AAC versions are encoded with a Constant Bitrate~(CBR)~\parencite{cbr}.
+The alternative is a Variable Bitrate~(VBR)~\parencite{vbr}.
+CBR keeps the bitrate nearly fixed across the entire audio file, so each version has a known, stable bandwidth.
+VBR adjusts the bitrate to the complexity of the audio and can give better quality at a smaller file size than CBR~\parencite{rfc7587_opus_rtp}.
+However, it also makes segment sizes vary within a version~\parencite{vbr_http_streaming}.
+The player selects a version based on the bandwidth listed in the manifest.
+CBR keeps each segment close to that rate, so a version that fits the connection continues to fit throughout the Song.
+
+
+\section{Loudness Measurement}\label{app:audio_loudness}
+After the encoding, the Worker measures the loudness of the Song with the \texttt{ebur128} filter of FFmpeg.
+The filter gives two values.
+The first is the integrated loudness of the whole Song in Loudness Units relative to Full Scale~(LUFS)~\parencite{itu_bs1770}.
+The second is the true peak in decibels~(dBTP), which is the highest level of the waveform, including the peaks between its samples.
+
+When loudness normalization is on, the Frontend changes the gain of each Song so that it plays at \(-14\)\,LUFS,
+the same target as Spotify~\parencite{spotify_loudness}.
+It raises a quiet Song only as far as its true peak stays at or below \(-1\)\,dBTP~\parencite{ebu_r128},
+because a higher peak can clip during Playback and produce audible distortion.
+
+Because listeners hear the converted and encoded audio, the Worker measures loudness after both steps.
+For example, downmixing changes the perceived loudness, and resampling can move the true peaks.
+The Worker measures the FLAC version if one exists, because it preserves the converted audio without losses.
+Otherwise, it measures the highest-bitrate AAC version, which is closest to the converted audio.
+
+
+\section{Segments}\label{app:audio_segments}
+The Worker uses Shaka Packager to split each version into segments of 3\,s and to write the MPEG-DASH and HLS manifests.
+Segments of 3\,s are a trade-off: shorter segments let the player switch to another version sooner, but they need more HTTP requests for each Song.
+Shaka Packager writes a dynamic MPEG-DASH manifest by default, which describes a live stream.
+The Worker requests a static manifest instead, so the player can seek through the Song.

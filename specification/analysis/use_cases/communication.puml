@@ -1,42 +1,79 @@
-@startuml UseCasesCommunication
+@startuml
 
 !include ../../_style.puml
 left to right direction
-
-title Communication
+skinparam linetype polyline
+skinparam nodesep 12
+skinparam ranksep 45
 
 actor User as user
 
-package "Publications" {
-  usecase "Create Publication" as UC_AUTHOR
-  usecase "Post on Feed" as UC_POST
-  usecase "Comment on Collection" as UC_COMMENT
-  usecase "Reply to Publication" as UC_REPLY
-  usecase "Attach content\n(Song / Collection / User)" as UC_ATTACH
+package "Communication" {
+  package "Notifications" {
+    usecase "View Notifications" as UC_NOTIF
+
+    note bottom of UC_NOTIF
+      On a Reply, a new Follower,
+      or a new Chat message.
+    end note
+  }
+
+  ' A Chat message is a Publication too (domain_model_social.puml), so Chat is inside Publications.
+  package "Publications" {
+    package "Feed" {
+      usecase "Browse Feed" as UC_BROWSE
+      usecase "Filter Feed by relation\n(Friends / Followed / Yours / All)" as UC_FILTER
+      usecase "Post on Feed" as UC_POST
+    }
+
+    package "Comments" {
+      usecase "Comment on Collection\nor Song" as UC_COMMENT
+
+      note bottom of UC_COMMENT
+        Only on public Albums and
+        Playlists, and on the Songs
+        of public Albums.
+      end note
+    }
+
+    package "Chat" {
+      usecase "Start direct Chat" as UC_START_CHAT
+      usecase "Create group Chat" as UC_GROUP_CHAT
+      usecase "Send Chat message" as UC_CHAT_MSG
+      usecase "View Chat Attachments" as UC_CHAT_ATT
+    }
+
+    ' Outside Chat, so the Chat package stays one column wide and the arrows of Reply and Attach enter it from the side.
+    note "Only with Friends." as N_FRIENDS
+
+    ' Reply and Attach are outside Feed, Comments, and Chat, because they extend use cases in each of them.
+    usecase "Reply to Publication" as UC_REPLY
+    usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+  }
 }
 
-package "Chat" {
-  usecase "Open Chat" as UC_OPEN_CHAT
-  usecase "Send Chat message" as UC_CHAT_MSG
-  usecase "Add member to group Chat" as UC_ADD_MEMBER
-}
 
-package "Notifications" {
-  usecase "View notifications" as UC_NOTIF
-}
+user -- UC_BROWSE
+user -- UC_COMMENT
+user -- UC_POST
+user -- UC_CHAT_MSG
+user -- UC_CHAT_ATT
+user -- UC_START_CHAT
+user -- UC_GROUP_CHAT
+user -- UC_NOTIF
 
-user --> UC_POST
-user --> UC_COMMENT
-user --> UC_CHAT_MSG
-user --> UC_OPEN_CHAT
-user --> UC_ADD_MEMBER
-user --> UC_NOTIF
+UC_BROWSE <.. UC_FILTER : <<extend>>
 
-UC_POST     --|> UC_AUTHOR
-UC_COMMENT  --|> UC_AUTHOR
-UC_CHAT_MSG --|> UC_AUTHOR
+' The longer arrows put Reply and Attach to the right of all three packages, so no line crosses a package title.
+UC_POST <... UC_REPLY : <<extend>>
+UC_COMMENT <... UC_REPLY : <<extend>>
+UC_CHAT_MSG <... UC_REPLY : <<extend>>
 
-UC_REPLY  ...> UC_AUTHOR : <<extend>>
-UC_ATTACH ...> UC_AUTHOR : <<extend>>
+UC_POST <... UC_ATTACH : <<extend>>
+UC_COMMENT <... UC_ATTACH : <<extend>>
+UC_CHAT_MSG <... UC_ATTACH : <<extend>>
+
+UC_START_CHAT .. N_FRIENDS
+UC_GROUP_CHAT .. N_FRIENDS
 
 @enduml

@@ -1,0 +1,55 @@
+@startuml
+
+!include ../_style.puml
+
+' Domain model of chapter 4, part 2: follows and communication.
+' Part 1 is domain_model_music.puml. Both parts show User, Song, and Collection.
+' Conceptual classes only: no methods and no implementation classes
+' (ChatMember, the three kinds of notification in the code).
+hide circle
+hide empty members
+' Helvetica here makes PlantUML 1.2026.6 crash on some layouts, Arial does not.
+skinparam classFontName "Arial"
+skinparam classAttributeFontName "Arial"
+skinparam linetype polyline
+skinparam nodesep 70
+skinparam ranksep 50
+
+' Declaration order sets the order from left to right inside a row.
+class User
+abstract class Publication {
+  Attachment (Song/Collection/User)
+}
+class Comment
+class Post
+' Notification is left of User, so the "follows" loop on the right keeps only its own multiplicities.
+class Notification {
+  about a Reply,
+  a Chat message,
+  or a new Follower
+}
+class Chat
+class "Chat message" as Message
+abstract class Collection
+class Song
+
+' Follows are one-way. Two Users who follow each other are Friends.
+User "0..*" -- "0..*" User : follows >
+Notification "0..*" -right- "1" User : for >
+User "1" -- "0..*" Publication : writes >
+User "2..*" -- "0..*" Chat : member of >
+
+Publication <|-- Comment
+Publication <|-- Post
+Publication <|-- Message
+Chat "1" -- "0..*" Message : < in
+' A Reply has the same kind as its parent, which the entry for Reply in chapter 4 says.
+Publication "0..1" -- "0..*" Publication : < is a reply to
+' A Comment is on exactly one Collection or one Song. PlantUML cannot draw
+' a UML {xor} between two links, so a note states the rule.
+Comment "0..*" -- "0..1" Collection : on >
+Comment "0..*" -- "0..1" Song : on >
+note "On exactly one Collection\nor one Song." as N_COMMENT
+Comment .. N_COMMENT
+
+@enduml
