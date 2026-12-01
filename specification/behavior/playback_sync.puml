@@ -19,10 +19,10 @@ participant "First tab\n(active)" as first
 
 first -> server : playback.active-device-report
 server -> db : position and server time
-server -> first : playback.snapshot
+server -> first : playback.snapshot\n(Playback, Active Playback\nDevice, server time)
 server -> second : playback.snapshot
 
-second -> second : show the pause
+second -> second : click pause button (shows audio as paused)
 second -> server : playback.set (pause)
 server -> redis : find the Active\nPlayback Device
 server -> first : playback.set (pause)

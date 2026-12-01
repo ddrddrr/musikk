@@ -34,8 +34,8 @@ class History
 ' The library.
 User <|-- Artist
 Artist "1..*" -- "0..*" Song : creates >
-User -- "0..*" Collection : owns >
-Song "0..*" -- "0..*" Collection : < contains\n{ordered}
+User "1" -- "0..*" Collection : owns >
+Song "0..*" -- "0..*" Collection : < contains
 Collection <|-- Playlist
 Collection <|-- Album
 Collection <|-- Liked
@@ -44,8 +44,8 @@ Collection <|-- History
 ' Playback.
 User "1" -- "1" Playback : has >
 Playback "1" -- "0..*" Device : shown on >
-Playback "1" -- "1" Queue : plays first >
+Playback "1" -- "1" Queue : takes next Song from >
 Playback "0..*" -- "0..1" Song : plays >
-Queue "0..*" -- "0..*" Song : contains\n{ordered} >
+Queue "0..*" -- "0..*" Song : contains >
 
 @enduml

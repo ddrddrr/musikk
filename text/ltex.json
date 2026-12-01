@@ -1,0 +1,67 @@
+{
+  "language": "en-US",
+  "additionalRules": {
+    "enablePickyRules": true
+  },
+  "latex": {
+    "commands": {
+      "\\chapterref{}": "dummy",
+      "\\path{}": "dummy",
+      "\\texttt{}": "dummy",
+      "\\url{}": "dummy",
+      "\\rotatebox{}{}": "ignore",
+      "\\checkmark": "dummy",
+      "\\parencites{}{}": "dummy",
+      "\\parencites{}{}{}": "dummy",
+      "\\parencites[]{}[]{}{}": "dummy",
+      "\\parencites{}[]{}": "dummy"
+    }
+  },
+  "dictionary": {
+    "en-US": [
+      "Redis",
+      "libfdk",
+      "kbps",
+      "FFprobe",
+      "OpenAPI",
+      "FastAPI",
+      "HTTP",
+      "HTTPS",
+      "fanout",
+      "ALAC",
+      "aresample",
+      "aac",
+      "LUFS",
+      "dBTP",
+      "HttpOnly",
+      "MoSCoW",
+      "Kugou",
+      "Podman",
+      "Mailgun",
+      "unencoded",
+      "AIFF",
+      "upmixing",
+      "downmixed",
+      "Downmixing",
+      "AudioToolbox",
+      "flac",
+      "htmx",
+      "SQLAlchemy",
+      "Musikk",
+      "datastores",
+      "TanStack",
+      "shadcn",
+      "Widevine",
+      "FairPlay",
+      "musikk",
+      "fdk-aac",
+      "openapi-typescript",
+      "flask-smorest",
+      "drf-spectacular",
+      "django-allauth",
+      "dj-rest-auth",
+      "ddrddrr",
+      "ui"
+    ]
+  }
+}

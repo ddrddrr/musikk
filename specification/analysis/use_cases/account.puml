@@ -11,17 +11,17 @@ actor User as user
 
 package "Account" {
   usecase "Sign up" as UC_SIGNUP
-  usecase "Verify email" as UC_VERIFY
+  usecase "Confirm email" as UC_CONFIRM
   usecase "Log in" as UC_LOGIN
   usecase "Log out" as UC_LOGOUT
-  usecase "Edit profile\n(name, bio, avatar)" as UC_EDIT
+  usecase "Edit User Profile\n(name, bio, avatar)" as UC_EDIT
 
   note bottom of UC_SIGNUP
     The User or Artist role is chosen
     here and cannot change later.
   end note
   note bottom of UC_LOGIN
-    Only after Verify email.
+    Only after Confirm email.
   end note
 }
 
@@ -31,6 +31,6 @@ anon -- UC_LOGIN
 user -- UC_LOGOUT
 user -- UC_EDIT
 
-UC_SIGNUP ..> UC_VERIFY : <<include>>
+UC_SIGNUP ..> UC_CONFIRM : <<include>>
 
 @enduml

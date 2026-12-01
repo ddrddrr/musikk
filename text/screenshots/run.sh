@@ -104,4 +104,5 @@ fi
 echo "taking the screenshots into $OUT"
 IDS_FILE="$WORK/ids.json" SHOTS_OUT="$OUT" BASE_URL="http://localhost:$VITE_PORT" \
     FRIENDS_CMD="uv run --directory '$BACKEND' python '$HERE/seed.py' friends_playing" \
+    NOTIFICATIONS_CMD="uv run --directory '$BACKEND' python '$HERE/seed.py' notifications" \
     node "$HERE/shots.js" ${SHOTS:-}

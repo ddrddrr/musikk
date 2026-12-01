@@ -163,25 +163,57 @@ def survey_taste(d):
     connect = d["connect with others"]
 
     rows = [
-        ("Do not know many people with similar taste", 8, taste.notna(), taste == "No"),
-        ("Want to connect by taste or influence others", 9, connect.notna(),
+        ("Do not know many people with similar music taste", 8, taste.notna(), taste == "No"),
+        ("Want to connect with others, who have similar music taste", 9, connect.notna(),
          connect == "Yes"),
     ]
     share_bars(rows, "survey_taste.png")
 
 
-def share_bars(rows, filename):
+def question_chart(d, column, options, filename, other=False, merge=None):
+    """
+    Shows the answers to one survey question for the appendix, with one bar for each
+    option of the form, in the order of the form. The export writes the commas of
+    an option as semicolons and joins several answers with "|", so each option is
+    given as (value in the export, text in the form). A respondent who chose several
+    options counts once for each of them. With other=True, a last bar counts the
+    respondents who entered a custom answer. merge maps an answer to the option it
+    is counted as.
+    """
+    answers = d[column].dropna()
+    if merge:
+        answers = answers.replace(merge)
+    chosen = answers.str.split("|").map(
+        lambda parts: {part.strip() for part in parts if part.strip()}
+    )
+    answered = pd.Series(True, index=chosen.index)
+    rows = [
+        (text, None, answered, chosen.map(lambda values, value=value: value in values))
+        for value, text in options
+    ]
+    if other:
+        known = {value for value, _ in options}
+        rows.append(("Other", None, answered, chosen.map(lambda values: bool(values - known))))
+    # The options are longer than the labels in chapter 2, so they wrap earlier
+    # to stay inside the label column.
+    share_bars(rows, filename, label_width=24)
+
+
+def share_bars(rows, filename, label_width=LABEL_WIDTH):
     """
     Draws one bar per row with the share, the count, and the question number. Each
     row is (label, question, answered, chosen), where answered and chosen are
-    boolean Series over the respondents. The figure is drawn at its printed width,
+    boolean Series over the respondents. A row with no question number shows only
+    the share and the count. The figure is drawn at its printed width,
     so the text prints at its real size. The bars start and end at the same place
     in every figure, so the same share has the same length in all of them.
     """
-    labels = [wrap_text(label, LABEL_WIDTH) for label, *_ in rows]
-    # Rows with a label on two lines need more room, and all rows of one figure
+    labels = [wrap_text(label, label_width) for label, *_ in rows]
+    # Rows with a label on several lines need more room, and all rows of one figure
     # keep the same height so that the bars look the same.
-    row_height = 0.34 if any("\n" in label for label in labels) else 0.22
+    lines = max(label.count("\n") + 1 for label in labels)
+    # Rounding keeps 0.34 exact, so the height in pixels does not drop by one.
+    row_height = round(0.22 + 0.12 * (lines - 1), 2)
     bar_height = 0.15 / row_height
     # Widths in inches of the label column on the left and of the count and
     # question columns on the right.
@@ -204,14 +236,20 @@ def share_bars(rows, filename):
             share = count / total
             ax.barh(y, 1, height=bar_height, color="#dbe8f9")
             ax.barh(y, share, height=bar_height, color="#184f95")
-            ax.text(share - 0.02, y, f"{share * 100:.0f}%", ha="right", va="center",
-                    color="white", fontsize=7.5)
+            # A short bar has no room for its share, so the share goes after the bar.
+            if share >= 0.15:
+                ax.text(share - 0.02, y, f"{share * 100:.0f}%", ha="right", va="center",
+                        color="white", fontsize=7.5)
+            else:
+                ax.text(share + 0.02, y, f"{share * 100:.0f}%", ha="left", va="center",
+                        color="#0b0b0b", fontsize=7.5)
             ax.annotate(f"{count} of {total}", (1, y), xycoords=("axes fraction", "data"),
                         xytext=(6, 0), textcoords="offset points", ha="left",
                         va="center", color="#0b0b0b", fontsize=7.5)
-            ax.annotate(f"Question {question}", (1, y), xycoords=("axes fraction", "data"),
-                        xytext=(54, 0), textcoords="offset points", ha="left",
-                        va="center", color="#52514e", fontsize=7.5)
+            if question is not None:
+                ax.annotate(f"Question {question}", (1, y), xycoords=("axes fraction", "data"),
+                            xytext=(54, 0), textcoords="offset points", ha="left",
+                            va="center", color="#52514e", fontsize=7.5)
 
         ax.set_yticks(range(len(rows)))
         ax.set_yticklabels(labels)
@@ -226,8 +264,117 @@ def share_bars(rows, filename):
         plt.close()
 
 
+def question_charts(d):
+    """
+    Draws one chart for each survey question with fixed options, for the survey
+    appendix. The texts are those of the form, so they keep its wording. Question 16
+    has only free text answers, so it has no chart.
+    """
+    frequency = [
+        ("Very rarely; maybe a couple times a year", "Very rarely, maybe a couple times a year."),
+        ("Rarely; every one or two months", "Rarely, every one or two months."),
+        ("Often; a couple of times a month", "Often, a couple of times a month."),
+        ("Very often; every week or so", "Very often, every week or so."),
+        ("Almost every day", "Almost every day."),
+    ]
+    charts = [
+        ("age", "question_age.png", False, [
+            ("0-18 years old", "0-18 years old"),
+            ("18-30 years old", "18-30 years old"),
+            ("30-60 years old", "30-60 years old"),
+            ("60+ years old", "60+ years old"),
+        ]),
+        ("constumption method", "question_consumption.png", True, [
+            ("Streaming platforms - Spotify; Apple Music; Yandex Music and others",
+             "Streaming platforms - Spotify, Apple Music, Yandex Music and others."),
+            ("Vinyl; CD discs and other physical media",
+             "Vinyl, CD discs and other physical media."),
+            ("Downloaded files", "Downloaded files."),
+        ]),
+        ("listening regularity", "question_listening_frequency.png", True, [
+            ("Everyday", "Everyday."),
+            ("Often; but not everyday - eg 3-5 days a week",
+             "Often, but not everyday - e.g. 3-5 days a week."),
+            ("Once or twice a week at most", "Once or twice a week at most."),
+            ("Only on special occasions", "Only on special occasions."),
+        ]),
+        ("song amount month", "question_songs_per_month.png", True, [
+            (amount, amount)
+            for amount in ["1000+", "500-1000", "100-500", "50-100", "10-50", "Less than 10"]
+        ]),
+        ("song consistency", "question_consistency.png", False, [
+            (answer, answer) for answer in ["Yes", "Mostly", "Rather no than yes", "No"]
+        ]),
+        ("new discovery freq", "question_new_music_frequency.png", False, [
+            ("Very rarely; once a couple of months", "Very rarely, once a couple of months."),
+            ("Rarely; maybe a handful times a month", "Rarely, maybe a handful times a month."),
+            ("Pretty often; every week or so", "Pretty often, every week or so."),
+            ("Often; a couple of times a week", "Often, a couple of times a week."),
+            ("Every or almost every day", "Every or almost every day."),
+        ]),
+        ("discovery methods", "question_discovery.png", True, [
+            ("At random - in cafes; shops and other venues",
+             "At random - in cafes, shops and other venues."),
+            ("From people I know", "From people I know."),
+            ("Non-specialized online platforms - Instagram; TikTok; Youtube(videos); etc",
+             "Non-specialized online platforms - Instagram, TikTok, Youtube(videos), etc."),
+            ("Specialized online platforms - Rate Your Music; Pitchfork; Wire; etc",
+             "Specialized online platforms - Rate Your Music, Pitchfork, Wire, etc."),
+            ("Games; movies; other forms of digital content",
+             "Games, movies, other forms of digital content."),
+            ("Buying new physical releases(vinyl; cds )",
+             "Buying new physical releases(vinyl, cds ...)"),
+            ("Recommendations on streaming platforms", "Recommendations on streaming platforms"),
+        ]),
+        ("similar music taste", "question_similar_taste.png", False, [
+            ("Yes", "Yes"), ("No", "No"),
+        ]),
+        ("connect with others", "question_connect.png", True, [
+            ("Yes", "Yes"),
+            ("No; I already have enough people around me with whom I can share the music I like",
+             "No, I already have enough people around me with whom I can share the music I like"),
+            ("No; I do not feel the need in that", "No, I do not feel the need in that"),
+        ]),
+        ("listen together method", "question_listen_together_situations.png", True, [
+            ("At parties; when I'm visiting someone; in a car",
+             "At parties; when I'm visiting someone; in a car."),
+            ("Online via Spotify Jam;Discord bots and other similar instruments",
+             "Online via Spotify Jam, Discord bots and other similar instruments."),
+            ("Concerts; clubs; street performances", "Concerts, clubs, street performances."),
+            ("At work", "At work."),
+        ]),
+        ("listen together freq", "question_listen_together_frequency.png", True, frequency),
+        ("share freq", "question_share_frequency.png", True, frequency),
+        ("share method", "question_share_method.png", True, [
+            ("Online; sending links from streaming platforms via messengers",
+             "Online, sending links from streaming platforms via messengers."),
+            ("Offline; in a car; at someone's place etc",
+             "Offline, in a car, at someone's place etc."),
+            ("Via sharing the physical media(eg giving a vinyl to a friend for a listen)",
+             "Via sharing the physical media(e.g. giving a vinyl to a friend for a listen)"),
+        ]),
+        ("streaming platform", "question_services.png", True, [
+            (service, service)
+            for service in ["Spotify", "Apple Music", "Yandex Music", "VK Music",
+                            "SoundCloud", "Bandcamp", "Youtube Music"]
+        ]),
+    ]
+    for column, filename, other, options in charts:
+        question_chart(d, column, options, filename, other=other)
+
+    # The form had no custom answer for Question 15, but one respondent wrote one.
+    # It is counted as "would not use", as in social_features_by_sharing.
+    question_chart(d, "social features use", [
+        ("I would use these features often", "I would use these features often."),
+        ("I would use these features rarely", "I would use these features rarely."),
+        ("I wouldn't use these features", "I wouldn't use these features."),
+    ], "question_social_features.png",
+        merge={"I wouldn't almost use these features": "I wouldn't use these features"})
+
+
 social_features_by_sharing(data)
 survey_respondents(data)
 survey_services(data)
 survey_sharing(data)
 survey_taste(data)
+question_charts(data)

@@ -792,12 +792,18 @@
     langid = {english}
 }
 
-% The live page is behind a bot check. Read through the Wayback snapshot of 1 June 2024.
+% Earlier read through the Wayback snapshot of 1 June 2024. Read again on 30 November 2026 from a copy of the live
+% page that the author pasted (last modified about five months before). libfdk_aac "defaults to a low-pass filter of
+% around 14kHz". "HE-AAC version 2 only handles stereo." aac_at uses "Apple's audioToolbox.framework (normally
+% available only on macOS)". "Apple's encoder is even better than FDK-AAC according to HydrogenAudio." "The license
+% of libfdk_aac is not compatible with GPL". The page now ranks FFmpeg's own encoder first: "For AAC-LC: 9.1 native
+% FFmpeg AAC encoder (aac) using Apple's NMR and other coding tools > aac_at > libfdk_aac", "even twoloop is better
+% than FDK AAC", and libfdk_aac is "currently the 3rd highest-quality AAC encoder". The Server builds FFmpeg 8.0.1.
 @ONLINE{ffmpeg_aac,
     title = {Encode/AAC},
     organization = {FFmpeg Wiki},
     url = {https://trac.ffmpeg.org/wiki/Encode/AAC},
-    urldate = {2025-05-06},
+    urldate = {2026-11-30},
     langid = {english}
 }
 
@@ -1107,6 +1113,10 @@ and 192 kbit/s},
     langid = {english}
 }
 
+% Read on 30 November 2026. First post of 17 October 2020. Apple's encoder ran through qaac 2.67 with CoreAudioToolbox
+% 7.10.9.0, the same Apple encoder that FFmpeg's aac_at calls, and not through FFmpeg itself. FDK is fdkaac 1.0.0 with
+% libfdk-aac 4.0.0, and FFmpeg's own encoder ran as "-c:a aac" (FFmpeg 4.3.1). Means: Apple 4.63, FHG 4.13, FDK 4.04,
+% Nero 3.69, FAAC 2.94, FFmpeg 2.50.
 @ONLINE{aac_codec_cmp_2,
     title = {Personal Blind Listening Test of AAC at 128 kbps (six encoders \& 105 samples)},
     url = {https://hydrogenaudio.org/index.php?topic=120062.0},
@@ -1499,6 +1509,17 @@ and 192 kbit/s},
 
 % Read in full on 18 November 2026. Page 56 splits streaming into push-based and pull-based protocols, says that a
 % push-based server sends at the rate the client plays, and that loss or delay can empty the buffer and interrupt playback.
+% Read again on 29 November 2026. Page 56: a push server "maintains a session state with the client and listens for
+% commands from the client regarding session-state changes". Pages 57-58: in pull-based streaming the client requests
+% each fragment. Page 61: HTTP GET requests "to a standard HTTP Web server". Page 62: "One of the main differences
+% between push- and pull-based streaming is the server architecture's complexity", "an ordinary Web server can serve
+% media content in pull-based streaming", and push "requires a specialized server".
+% Read again on 30 November 2026. Page 62: "Both push- and pull-based streaming protocols allow client buffering both
+% at the beginning of a session and also after trick-mode transitions", and in adaptive methods "the client can begin
+% with a lower-bitrate stream. This allows fast startup and increases responsiveness." Pull "is usually less efficient,
+% overhead-wise, than push-based streaming", because "Compared to HTTP over TCP, RTP imposes a lower transmission
+% overhead". The paper gives no number. Table 1, bandwidth usage: push "Likely more efficient", pull "Likely less
+% efficient".
 @ARTICLE{streaming_protocols,
     author = {Begen, Ali C. and Akgul, Tankut and Baugher, Mark},
     title = {Watching Video over the Web: Part 1: Streaming Protocols},
@@ -1509,6 +1530,8 @@ and 192 kbit/s},
 
 % Section 1: interactive audio and video between browsers. Section 2.2: "interactive" means that the whole
 % action and reaction takes no more than hundreds of milliseconds. Section 5: media goes over RTP.
+% Section 3 (read 29 November 2026): "there is no restriction that the protocols can only be used to talk to another
+% browser".
 @ONLINE{webrtc_overview,
     author = {Alvestrand, Harald T.},
     title = {Overview: Real-Time Protocols for Browser-Based Applications},
@@ -2496,4 +2519,104 @@ and 192 kbit/s},
     organization = {FFmpeg},
     url = {https://github.com/FFmpeg/FFmpeg/blob/n8.0.1/configure#L101-L102},
     urldate = {2026-11-25}, langid = {english}
+}
+
+% Read on 30 November 2026. Introduction: "htmx is a library that allows you to access modern browser features
+% directly from HTML, rather than using javascript." Section "Preserving Content During A Swap": hx-preserve keeps
+% content across swaps, "e.g. a video player that you wish to remain playing even if a swap occurs". The examples load
+% htmx 2.0.11.
+@ONLINE{htmx,
+    title = {htmx Documentation},
+    organization = {htmx},
+    url = {https://htmx.org/docs/},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Part of the e-book "Architecting Cloud Native .NET Applications for Azure". Table in
+% "Considerations for relational vs. NoSQL systems", column "Consider a relational database when:": "Your data is
+% highly structured and requires referential integrity" and "Relationships are expressed through table joins on
+% normalized data models". Column "Consider a NoSQL datastore when:": "Relationships can be de-normalized data models".
+@ONLINE{relational_vs_nosql,
+    title = {Relational vs. NoSQL data},
+    organization = {Microsoft},
+    url = {https://learn.microsoft.com/en-us/dotnet/architecture/cloud-native/relational-vs-nosql-data},
+    date = {2022-04-06}, urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Version 6.0 on purpose: the application runs Django 5.2, whose documentation has no Tasks
+% page, and the advice does not depend on the version. "Django comes with built-in backends, but these are for
+% development and testing only." Section "Third-party backends": "Production systems should rely on backends that
+% supply a worker process and a durable queue implementation."
+@ONLINE{django_tasks,
+    title = {Django's Tasks framework},
+    organization = {Django},
+    version = {6.0},
+    url = {https://docs.djangoproject.com/en/6.0/topics/tasks/},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. "channels_redis is the only official Django-maintained channel layer supported for
+% production use." The in-memory layer: "In-memory channel layers operate with each process as a separate layer. This
+% means that no cross-process messaging is possible."
+@ONLINE{channels_layers,
+    title = {Channel Layers},
+    organization = {Django Channels},
+    url = {https://channels.readthedocs.io/en/latest/topics/channel_layers.html},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026 (Celery 5.7). The broker table lists RabbitMQ, Redis, and Amazon SQS as "Stable", and
+% Zookeeper, Kafka, and GC PubSub as "Experimental".
+@ONLINE{celery_brokers,
+    title = {Backends and Brokers},
+    organization = {Celery},
+    url = {https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/index.html},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. "Automatic HTTPS provisions TLS certificates for all your sites and keeps them renewed."
+% Overview: "By default, Caddy serves all sites over HTTPS."
+@ONLINE{caddy_https,
+    title = {Automatic HTTPS},
+    organization = {Caddy},
+    url = {https://caddyserver.com/docs/automatic-https},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Method getEstimatedTime(): "Estimates the current playback position based on the last
+% information reported by the receiver." Property currentTime: "This member is only updated sporadically, so its value
+% is often out of date."
+@ONLINE{cast_media,
+    title = {chrome.cast.media.Media},
+    organization = {Google Cast},
+    url = {https://developers.google.com/cast/docs/reference/web_sender/chrome.cast.media.Media},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Property Position: "The org.freedesktop.DBus.Properties.PropertiesChanged signal is not
+% emitted when this property changes." Signal Seeked: "When this signal is not received, clients should assume that:
+% When playing, the position progresses according to the rate property. When paused, it remains constant."
+@ONLINE{mpris_player,
+    title = {MediaPlayer2.Player},
+    organization = {MPRIS D-Bus Interface Specification},
+    url = {https://specifications.freedesktop.org/mpris/latest/Player_Interface.html},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Line 6, under "version 9.1:": "- extensively improved AAC encoder". The Server builds
+% FFmpeg 8.0.1, and libfdk_aac was chosen in March 2025.
+@ONLINE{ffmpeg_changelog,
+    title = {FFmpeg 9.1: Changelog},
+    organization = {FFmpeg},
+    url = {https://github.com/FFmpeg/FFmpeg/blob/n9.1/Changelog#L6},
+    urldate = {2026-11-30}, langid = {english}
+}
+
+% Read on 30 November 2026. Section "FFmpeg 9.1 "Gauss"": "9.1 was released on 2026-11-20. It is the latest stable
+% FFmpeg release from the 9.1 release branch, which was cut from master on 2026-10-24."
+@ONLINE{ffmpeg_releases,
+    title = {Download FFmpeg: Releases},
+    organization = {FFmpeg},
+    url = {https://ffmpeg.org/download.html#release_9.1},
+    urldate = {2026-11-30}, langid = {english}
 }

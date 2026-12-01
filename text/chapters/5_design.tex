@@ -1,221 +1,33 @@
 \chapter{Application Design}\label{ch:planning}
 
-This chapter describes the high-level architecture of the application
-and compares the technologies that can meet the requirements from \chapterref{ch:specification}.
-Besides these requirements, the goal of the thesis in \chapterref{ch:intro} sets one more condition:
-the application has to be a web application.
-Therefore, the following sections compare only approaches and technologies
-that are used to build web applications.
-
+This chapter describes the high-level architecture, user interface, and selects suitable technologies for implementation, 
+which meet the requirements in \chapterref{ch:specification}.
+Since the thesis goal is a web application, it considers only approaches suitable for web applications.
 
 \section{Application Type}\label{sec:application_type}
-The content of the application changes and differs for each User, so the server has to generate it when it is needed.
-Hence the application has two parts: the Frontend, which runs in the browser,
-and the Backend, which runs on the server and stores the content.
-In a multi-page web application, the server renders a new HTML page for every URL path.
-In a single-page application~(SPA), the browser loads one page,
-and JavaScript updates it with data from an API~\parencite{spa}.
+This section chooses the type of the web application, which decides how 
+the application is split between the browser and the server.
 
-The application follows an SPA approach, because Playback has to continue
-when the User moves to another part of the application, for example from an Album to a User Profile
-(non-functional requirement~\ref{nfr:continuous_playback} in \chapterref{ch:specification}).
-In a web application, the audio plays in the page that is open in the browser tab.
-In a multi-page application, every page load removes the old page together with the audio that it plays.
-As a result, the audio stops, even if the new page then restores the Playback position.
+One of the main requirements for a streaming application is that the Playback has to continue when the User opens another part of the application,
+for example when the view switches from an Album to a User Profile (non-functional requirement~\ref{nfr:continuous_playback}).
+Moreover, many parts of the interface show the Playback-related data, such as the play buttons of Songs or the position in the player~(non-functional requirement~\ref{nfr:device_sync}).
+Two approaches meet the requirements: a single-page application~(SPA) with client-side rendering~\parencite{spa},
+and server-rendered HTML with extra code in the browser for Playback parts (e.g., with htmx~\parencite{htmx}).
+Both keep the page and its audio when the view changes, and both render the Playback state in the browser.
 
-The Backend therefore has to offer an HTTP API for all data.
-However, the Frontend and the Backend are then two separate programs,
-which have to agree on the format of every request.
-Moreover, the Frontend keeps copies of the data from the Backend,
-so it needs a way to learn when a copy is out of date~(\hyperref[sec:server_client_communication]{Updates in Open Tabs}).
-
-The SPA approach also makes two later extensions easier.
-First, other clients, for example a mobile or a desktop app, can use the same HTTP API\@.
-A multi-page application would need this API in addition to its pages, so every feature would have two interfaces that have to change together~\parencite{spa_choice}.
-Second, offline Playback, a \hyperref[sec:left_out]{Won't Have feature},
-can build on the Playback state and the Playback Queue that the Frontend already keeps in the browser~\parencite{spa_choice}.
-
-
-\section{Audio Delivery}\label{sec:audio_delivery}
-The way the Frontend loads the audio of a Song has to meet non-functional requirements~\ref{nfr:playback_start},
-\ref{nfr:adaptive}, and~\ref{nfr:load_ahead} from \chapterref{ch:specification}.
-First, Playback of a Song has to start before all of its audio is loaded.
-Second, Playback has to adapt to the speed of the connection.
-The speed of a connection can drop while a Song plays, and a version of the Song in higher quality needs a faster connection.
-The Frontend therefore has to switch to a version of lower quality when the speed drops, and back when it rises.
-Third, once Playback has started, the Frontend has to load the audio only a short time ahead of the Playback position.
-
-The audio can reach the browser in three ways: over HTTP from the server~\parencite[58]{streaming_protocols},
-through peer-to-peer delivery from the devices of other Users~\parencite{p2p_computing},
-or as a real-time stream that the server pushes~\parencite[56]{streaming_protocols}, for example over WebRTC~\parencite{webrtc_overview}.
-Peer-to-peer delivery cannot replace the server, because a Song is at first only on the server,
-and a device can pass on only the audio that it has already loaded.
-Hence its only gain is a lower load on the server, which no requirement asks for.
-Real-time streaming keeps the delay between recording and Playback
-short, which matters for live audio~\parencite[Section~2.2]{webrtc_overview}.
-The application plays recorded Songs, so this short delay offers little
-benefit.
-Server-pushed audio would still require code to manage each listener's
-stream and handle seeks~\parencite[56]{streaming_protocols}.
-HTTP was chosen because the player can request the parts of the Song
-it needs from a standard web server~\parencite[58]{streaming_protocols}.
-
-Table~\ref{tab:audio_delivery} compares the three methods that load the audio over HTTP\@.
-Full download and progressive download load one file of the Song.
-With segmented HTTP streaming, the Backend stores each Song in several versions of different quality~\parencite{dash_technical}.
-Each version of a Song is split into segments of a few seconds, and a manifest file lists the versions and their segments.
-A player reads the manifest and loads segments only a short time ahead of the current position.
-For each segment, it picks the version that the current speed of the connection allows.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Ways to deliver audio over HTTP}
-    \label{tab:audio_delivery}
-    \begin{tabular}{p{0.17\textwidth}p{0.13\textwidth}p{0.13\textwidth}p{0.13\textwidth}p{0.28\textwidth}}
-        \toprule
-        \textbf{Method} & \textbf{Starts before all of the audio is loaded} & \textbf{Adapts to the speed of the connection} & \textbf{Loads only a short time ahead} & \textbf{What the Frontend needs to play it} \\
-        \midrule
-        Full download & No & No & No & The audio element~\parencite[Section~4.8.9]{html_media} or the Web Audio API~\parencite{mdn_decode_audio_data} \\
-        Progressive download & Yes & No$^a$ & No$^b$ & The audio element~\parencite[Section~4.8.9]{html_media}, which loads parts of the file with HTTP range requests~\parencite{range_http_requests} \\
-        Segmented HTTP streaming & Yes & Yes~\parencite[Section III.A]{dash_survey} & Yes & A JavaScript player that passes the segments to the audio element through Media Source Extensions~(MSE)~\parencite{mse} \\
-        \bottomrule
-    \end{tabular}
-
-    \vspace{0.5em}
-    \footnotesize
-    $^a$~No standard way to switch to a file of another quality~\parencite{dash_vs_progressive}.
-    $^b$~The browser decides how far ahead it loads~\parencite[Section~4.8.11.5]{html_media}.
-\end{table}
-
-Segmented HTTP streaming was chosen because it is the only method in the table that meets all three requirements.
-Its manifest files follow one of two commonly used formats~\parencite[Section~III.D]{live_streaming_survey}: MPEG-DASH~\parencite{dash} and HLS~\parencite{hls}.
-Many programs exist to preprocess audio for these formats, and many players can read them,
-so the application can use an existing tool to write the manifests and an existing player to pick the versions.
-
-Segmented HTTP streaming also has two drawbacks.
-First, the Backend has to prepare every uploaded Song.
-It checks the file, encodes it in several versions, splits the versions into segments, and writes the manifests.
-These steps need several external tools and code that runs them.
-Second, browsers do not play MPEG-DASH natively~\parencite{caniuse_dash}, so the Frontend needs a JavaScript player that uses MSE~\parencite{mdn_media_source}.
-
-Mobile browsers~(non-functional requirement~\ref{nfr:mobile}) need one more format.
-Safari on iPhone does not fully support MSE~\parencite{msecaniuse}, but it plays HLS natively~\parencite{apple_hls_overview,caniuse_hls}.
-Hence the Backend also writes an HLS manifest for every Song.
-HLS alone would also work in desktop browsers, because a JavaScript player can play HLS through MSE as well~\parencite{hlsjs,shaka_player}.
-However, both manifests list the same segments, so the second manifest costs only one small file per Song and no extra encoding.
-
-
-\section{Updates in Open Tabs}\label{sec:server_client_communication}
-Non-functional requirements~\ref{nfr:device_sync} and~\ref{nfr:live_updates} in \chapterref{ch:specification}
-require the server to send data to the browser without a request from the browser.
-For example, new Chat messages and typing indicators have to appear in the open tabs of the other members of a Chat.
-The passive Playback Devices of a User also have to follow the active one.
-A command such as pause or seek can come from any Playback Device,
-so Playback also needs messages from the browser to the server.
-Table~\ref{tab:server_push} compares the methods that browsers support.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Ways for the server to send data to the browser}
-    \label{tab:server_push}
-    \begin{tabular}{p{0.22\textwidth}p{0.2\textwidth}p{0.15\textwidth}p{0.3\textwidth}}
-        \toprule
-        \textbf{Method} & \textbf{Direction} & \textbf{Delay} & \textbf{Cost} \\
-        \midrule
-        Polling & The client asks at an interval & Up to the interval & A request per client and interval, even when nothing has changed \\
-        Long polling~\parencite{long_polling} & The server responds to a held request & Low$^a$ & A new request after every message~\parencite[Section~2.1]{polling_vs_push} \\
-        Server-Sent Events~(SSE)~\parencite{sse} & Server to client & Low~\parencite{polling_vs_push} & One open connection per client \\
-        WebSocket~\parencite{websockets} & Both directions~\parencite[Section~4.4.3]{web_interaction_survey} & Low~\parencite{websocket_latency,websocket_latency_report} & One open connection per client \\
-        Push API~\parencite{pushapi} & Server to the push service of the browser & Not predictable \parencite[Section 5.2]{http_push} & Chrome and Edge allow only messages that the User sees, such as a notification~\parencite{mdn_push_subscribe} \\
-        WebTransport & Both directions & Low & In all major browsers only since March 2026~\parencite{webtransport} \\
-        \bottomrule
-    \end{tabular}
-
-    \vspace{0.5em}
-    \footnotesize
-    $^a$~Close to WebSocket under normal traffic, but much higher under heavy traffic or over long distances~\parencite[Section~7]{websocket_latency_report}.
-\end{table}
-
-WebSocket was chosen, with one connection per tab, because the messages of one connection arrive in the order they were sent~\parencites[Section~1.5]{rfc6455}[Section~2.2]{rfc9293},
-and the Backend handles them one at a time.
-Hence two quick commands, such as pause and then resume, are applied in the order the User gave them.
-With SSE, every message from the browser would be a separate HTTP request.
-The Backend can handle two requests at the same time, so the later command could be applied first.
-The Playback Devices would then show a paused Song, although the User resumed it.
-Polling was chosen for the Feed and for Friend Activity
-because they do not need to update in real time~(requirement~\ref{nfr:live_updates} does not include them).
-This way, the Backend needs no code that sends a message for every new Post or every Song that a Friend starts.
-
-Two types of messages are sent over the WebSocket connection.
-Most messages only say which data has changed,
-so the open tabs mark their copies of this data as out of date and fetch it again over the HTTP API\@.
-The data that the Frontend shows therefore always comes from the HTTP API with its permission checks.
-The WebSocket code then needs no second copy of these checks, which would have to change together with the HTTP API\@.
-The messages for typing indicators and Playback commands, such as pause and seek, contain the data itself.
-Typing indicators are not stored, so there is nothing to fetch,
-and a fetch after every Playback command would delay the passive Playback Devices.
-
-
-\section{Authentication}\label{sec:authentication}
-Only Users can use the application, and the application has to protect against XSS and CSRF
-(non-functional requirements~\ref{nfr:users_only} and~\ref{nfr:xss_csrf} in \chapterref{ch:specification}).
-Every tab also keeps a WebSocket connection open~(\hyperref[sec:server_client_communication]{Updates in Open Tabs}),
-so authentication has to cover these connections too.
-Table~\ref{tab:authentication} compares the methods available for web applications.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Ways to keep a User logged in}
-    \label{tab:authentication}
-    \begin{tabular}{p{0.2\textwidth}p{0.27\textwidth}p{0.17\textwidth}p{0.24\textwidth}}
-        \toprule
-        \textbf{Method} & \textbf{What the browser keeps} & \textbf{Readable by scripts} & \textbf{Logout} \\
-        \midrule
-        Basic Authentication~\parencite{basic_auth} & The password, sent with every request & No & No logout step \\
-        Session cookie~\parencite{session_auth} & An opaque session ID in an \texttt{HttpOnly} cookie & No~\parencite{mdn_httponly} & The server deletes the session \\
-        Token in browser storage & A token, for example a JSON Web Token~(JWT)~\parencite{rfc7519_jwt} & Yes, by any script on the page~\parencite{owasp_html5} & A JWT stays valid until it expires, unless a revocation list is kept \\
-        Token in an \texttt{HttpOnly} cookie & A token, for example a JWT, in an \texttt{HttpOnly} cookie & No~\parencite{mdn_httponly} & A JWT stays valid until it expires, unless a revocation list is kept \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-The application uses a session cookie, and it serves the Frontend and the HTTP API from one origin,
-so the cookie needs no cross-origin setup~\parencite[Section~7.1]{rfc10017}.
-A token in browser storage was not used, because any script on the page can read it~\parencites{owasp_html5}[Section~8.5]{rfc10017},
-so one XSS flaw would let an attacker take the token and act as the User.
-The browser sends the cookie with the WebSocket handshake,
-so the same session authenticates the connection~\parencite[Section~10.5]{rfc6455}.
-
-Like the session cookie, a token in an \texttt{HttpOnly} cookie is hidden from scripts,
-and the browser sends it with the WebSocket handshake.
-However, the Backend ends a session at logout by deleting it, while a JWT stays valid until it expires.
-A token that the Backend looks up on every request can be deleted as well,
-but then it works the same way as a session ID\@.
-
-The browser also sends the session cookie with requests that another site starts.
-Hence the Backend checks a CSRF token on every request that changes data~\parencite{owasp_csrf},
-and it checks the origin of every WebSocket handshake~\parencite{owasp_websocket}.
-
-Login through an external provider such as Google (OpenID Connect~\parencite{oidc_core}, built on OAuth~2.0~\parencite{oauth2})
-can be added later on top of the sessions, because it only replaces the password at login~\parencite[Section~1]{rfc10017}.
+The SPA was chosen because the author had already worked with server-side rendering and htmx and wanted to learn how an SPA is built.
+As the result, the application has two parts: the Frontend, which is responsible for creating and rendering UI components,
+and the Backend, which processes the data, and provides an HTTP API for the Frontend.
 
 
 \section{User Interface}\label{sec:ui_design}
-The design of the main screen was inspired by the desktop app of Spotify~(Figure~\ref{fig:ui_main}).
-The library of the User is on the left, Friend Activity on the right, and the player at the bottom~\parencite{spotify_desktop_redesign,spotify_friend_activity_faq,spotify_play_queue}.
-Hence Users who know Spotify find these parts of the screen without learning a new layout~\parencite{nn_heuristics}.
-The rest of the design is different.
-
-The player stays on the screen when the User opens another view, because Playback continues while the User moves between parts of the application.
-Only the area between the header and the player changes.
-% TODO: confirm this reason, which a model proposed.
-The Playback Queue opens from the player, so the User can see which Songs play next without leaving the current view.
-Moreover, the communication features, which no existing service outside China offers together~(\chapterref{ch:platforms}),
-have their own entries in the header: Messages for Posts and Chats, Social for Followers and Friends,
-and Notifications with the number of unread ones.
-They can therefore be reached from every view, and a new Notification is visible without opening anything.
-% TODO: confirm this reason, which a model proposed.
-The Upload button appears in the header only for Artists, because only Artists can upload Songs.
+The main screen~(Figure~\ref{fig:ui_main}) follows the layout of the desktop app of Spotify.
+Spotify is the most popular music streaming service~\parencite{midia_shares_2025},
+hence many Users already know this layout and could intuitively use most of the features of the application~\parencite{nn_heuristics}.
+Namely, the library of the User is on the left, search is in middle part of the header, the player is at the bottom,
+and Friend Activity is on the right.~\parencite{spotify_desktop_redesign,spotify_friend_activity_faq,spotify_play_queue}.
+Most views open in the center column, so the header, library, player, and Friend Activity stay visible during User navigation.
+The header contains links to the features that the User might need from any view, for example, messages (Feed/Chats) or Notifications.
 
 \begin{figure}[htbp]
     \centering
@@ -224,59 +36,184 @@ The Upload button appears in the header only for Artists, because only Artists c
     \label{fig:ui_main}
 \end{figure}
 
-\section{Technology Choices}\label{sec:technologies}
-The decisions above set what the selected technologies must be able to do.
-The subsections below compare the languages, the frameworks, and the database, because most of the code depends on them.
-However, replacing any of the other tools would change only a small part of the code,
-so \hyperref[sec:other_technologies]{Other Technologies} at the end of this section gives only a short reason for each of them.
 
-\subsection{Frontend}
-The SPA~(\hyperref[sec:application_type]{Application Type}) needs code that runs in the browser.
-Browsers run two forms of code: JavaScript~\parencite{js} and WebAssembly, to which other languages are compiled~\parencite{mdn_wasm_concepts}.
-The main advantage of WebAssembly is speed in heavy computation~\parencite{mdn_wasm_concepts}.
-The Frontend does no heavy computation, because the browser decodes the audio itself, so JavaScript was chosen.
-The code of the Frontend is written in TypeScript~\parencite{typescript}, which adds type checks at build time and compiles to plain JavaScript.
+\section{Audio Delivery}\label{sec:audio_delivery}
+The way the Frontend loads the audio of a Song has to meet non-functional requirements~\ref{nfr:playback_start},
+\ref{nfr:adaptive}, and~\ref{nfr:load_ahead} from \chapterref{ch:specification}.
+The browser can get the audio in two ways: it requests the audio parts as files over HTTP,
+or the server pushes the audio as a real-time stream~\parencite{streaming_protocols}, for example over WebRTC~\parencite{webrtc_overview}.
+Both ways can meet the three requirements.
+HTTP was chosen because the standard web server that already sends the files of the Frontend to the browser can send the audio parts too.
+A real-time stream would need a second, specialized streaming server to set up and run, and it would give nothing in return that the application needs: the audio would not sound better, and Playback would not start sooner~\parencite{streaming_protocols}.
 
-The Frontend uses a framework to load data from the HTTP API, show it,
-and keep it up to date when it changes~(\hyperref[sec:server_client_communication]{Updates in Open Tabs}).
-In the State of JavaScript 2025 survey~\parencite{stateofjs_2025}, the most used front-end frameworks were
-React~\parencite{react} (used by 85\% of the respondents), Vue~\parencite{vue} (52\%), Angular~\parencite{angular} (48\%), and Svelte~\parencite{svelte} (27\%).
-All four frameworks can load data, show it, and keep it up to date, so any of them would suit the Frontend.
-React was chosen because the author wanted to learn the most used framework.
-% TODO: no source counts the third-party libraries or the guides for React, so cut them or find one.
-Moreover, many third-party libraries, answers to common problems~\parencite{so_tags}, and guides exist for React, because it is widely used~\parencite{so_2025_survey}.
-
-\subsection{Backend}
-Many server languages would suit the Backend as well,
-because the popular ones have frameworks for an HTTP API and WebSockets.
-However, JavaScript with Node.js~\parencite{nodejs} would suit the application better in one respect,
-because the Frontend and the Backend could then share code and types directly.
-Python~\parencite{python} was chosen instead because the author wanted to improve their skills in this language.
-To share the types anyway, the Backend describes its HTTP API in an OpenAPI schema~\parencite{openapi_spec}, which is generated from the code of the endpoints.
-The Frontend generates its TypeScript types from this schema with openapi-typescript~\parencite{openapi_typescript}.
-Both have to be generated again after every change to the HTTP API\@.
-Moreover, checks that the Frontend and the Backend both make on the same data are still written in both languages,
-so the two versions have to change together.
-
-The Backend uses a web framework, which has to provide four parts:
-an HTTP API with an OpenAPI schema, an object-relational mapper~(ORM) with migrations,
-sessions on the server with CSRF protection, and WebSocket messages to many open tabs.
-In the Python Developers Survey 2024~\parencite{python_survey_2024}, with more than 25\,000 respondents, the three most used Python web frameworks were
-FastAPI~\parencite{fastapi} (used by 38\% of the respondents), Django~\parencite{django} (35\%), and Flask~\parencite{flask} (34\%).
-Table~\ref{tab:backend_frameworks} compares them by the parts that the design needs.
+Table~\ref{tab:audio_delivery} compares the three methods that load audio over HTTP\@.
+With segmented HTTP streaming, the Backend stores each Song in several versions of different quality~\parencite{dash_technical}.
+Each version of a Song is split into segments of a few seconds, and a manifest file lists the versions and their segments.
+A player reads the manifest and keeps a short forward buffer of segments.
+For each segment, it picks the version that the current speed of the connection allows.
 
 \begin{table}[htbp]
     \centering
-    \caption{Python web frameworks compared by the needs of the design}
+    \caption{Ways to deliver audio over HTTP}
+    \label{tab:audio_delivery}
+    \begin{tabular}{P{0.17\textwidth}P{0.13\textwidth}P{0.13\textwidth}P{0.13\textwidth}P{0.28\textwidth}}
+        \toprule
+        \textbf{Method} & \textbf{Starts before all of the audio is loaded} & \textbf{Adapts to the speed of the connection} & \textbf{Keeps a short forward buffer} & \textbf{What the Frontend needs to play it} \\
+        \midrule
+        Full download & No & No & No & HTML audio element~\parencite{html_media} or Web Audio API~\parencite{mdn_decode_audio_data} \\
+        \addlinespace
+        Progressive download & Yes & No$^a$ & No$^b$ & HTML audio element~\parencite{html_media} \\
+        \addlinespace
+        Segmented HTTP streaming & Yes & Yes~\parencite{dash_survey} & Yes & A JavaScript player \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.5em}
+    \footnotesize
+    $^a$~No standard way to switch to a file of another quality~\parencite{dash_vs_progressive}.
+    $^b$~The browser decides how far ahead it loads~\parencite{html_media}.
+\end{table}
+
+Segmented HTTP streaming was chosen because it is the only method in the table that meets all three requirements.
+Its manifest files follow one of two commonly used formats~\parencite{live_streaming_survey}: MPEG-DASH~\parencite{dash} and HLS~\parencite{hls}.
+Many programs exist to preprocess audio for these formats, and many players can work with them,
+so the application can use an existing tool to write the manifests and an existing player to play the audio.
+
+The Backend writes both an MPEG-DASH and an HLS manifest for every Song, and both manifests share the same segment files~\parencite{cmaf}.
+Not all browsers can play MPEG-DASH or HLS natively~\parencite{caniuse_dash}, so the Frontend needs a JavaScript player with Media Source Extensions~(MSE)~\parencite{mdn_media_source} support.
+MPEG-DASH is used in all desktop browsers, and HLS manifests are written in preparation for mobile browsers.
+HLS is needed because Safari on iPhone does not support MSE~\parencite{msecaniuse}, but it plays HLS natively~\parencite{apple_hls_overview,caniuse_hls}.
+Since the segments are shared, the HLS manifests add only a few small files per Song.
+
+Segmented HTTP streaming has a cost: before a Song can be played, the Backend has to validate the uploaded file, encode it in several versions, split the versions into segments, and write the manifests.
+Table~\ref{tab:other_technologies} lists the tools for these steps.
+
+
+\section{Updates in Open Tabs}\label{sec:server_client_communication}
+According to requirements~\ref{nfr:device_sync} and~\ref{nfr:live_updates} in \chapterref{ch:specification},
+the server must be able to send new data to the browser soon after it changes.
+For example, the passive Playback Devices of a User have to follow the active one.
+Another example are new Chat messages and typing indicators, which have to appear in the open tabs of the other members of a Chat.
+In both examples, the browser also sends messages to the server, such as Playback commands, the reports of the Active Playback Device, and typing indicators.
+The server also has to know which tabs are open to keep the list of Playback Devices correct.
+Each tab keeps one WebSocket connection for the messages in both directions,
+because the protocol keeps the order of messages~\parencites{rfc6455}{rfc9293}
+and lets the server check that a tab is still open~\parencite{rfc6455}.
+Table~\ref{tab:server_push} compares the common methods by this delay and by their cost for the server.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Ways for the server to send data to the browser}
+    \label{tab:server_push}
+    \begin{tabular}{P{0.25\textwidth}P{0.3\textwidth}P{0.32\textwidth}}
+        \toprule
+        \textbf{Method} & \textbf{Delay} & \textbf{Cost} \\
+        \midrule
+        Polling & Up to the interval & A request per client and interval (even when nothing has changed) \\
+        \addlinespace
+        Long polling~\parencite{long_polling} & Low, but each next message waits for a new request & A new request after every message~\parencite{polling_vs_push} \\
+        \addlinespace
+        Server-Sent Events~(SSE)~\parencite{sse} & Low~\parencite{polling_vs_push} & One open connection per client \\
+        \addlinespace
+        WebSocket~\parencite{websockets} & Low~\parencite{websocket_latency,websocket_latency_report} & One open connection per client \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Polling and long polling do not fit these updates because of their delay and cost.
+Polling was still chosen for the Feed and Friend Activity because neither needs to update in real time.
+This avoids the need for the Backend to send a message for every new Post or every Song a Friend starts.
+
+SSE would also meet the requirements, since for the application it would have roughly the same delay and cost as WebSockets.
+However, the browser would send its messages as separate HTTP requests,
+so the Frontend would need its own counter to keep the messages in order, and its own heartbeat requests to show that a tab is still open.
+The cost of WebSockets is a second interface next to the HTTP API\@.
+
+The server sends two types of messages over the WebSocket connection:
+messages that only say which data has changed, and messages that contain the data itself.
+After such a message, the open tabs mark their copies of this data as out of date and fetch it again over the HTTP API\@.
+Hence the permission checks of the HTTP API cover this data, and the WebSocket code needs no second copy of them.
+The second type is used for typing indicators, the list of Playback Devices, and Playback updates, such as a pause or the new position.
+Typing indicators and the list of Playback Devices are not stored in the database, so there is nothing to fetch,
+and a fetch after every change of Playback would delay the passive Playback Devices.
+
+\section{Authentication}\label{sec:authentication}
+According to requirement~\ref{nfr:users_only}, only logged-in Users must be able to use the application.
+Therefore, the Backend has to know which User sends requests and opens WebSocket connections.
+This section chooses where the information about a login is kept and how it is processed for each request.
+
+The information about a login can be kept on the server in a session, and the browser then gets only the ID of the session.
+It can also be kept in a self-contained token, which the Backend signs and gives to the browser (i.e., server does not store login information).
+The session approach was chosen because the Backend can invalidate User's login at any time.
+Once the session is deleted, any copy of its ID becomes unusable.
+A self-contained token, in contrast, is hard to invalidate before it expires~\parencite{rfc10017}.
+
+The Backend can provide the session ID to the browser in two ways.
+It can send the ID as a cookie, which the browser then adds to every request by itself~\parencite{rfc10017}.
+It can also send the ID in a response of the HTTP API, which the Frontend then stores in browser storage and adds to each request as a header.
+A cookie was chosen because it also works with requests that the Frontend does not construct,
+such as the WebSocket handshake~\parencite{owasp_websocket} or the loading of images.
+The cookie must be \texttt{HttpOnly}, since this guards against XSS attacks~\parencite{mdn_httponly,rfc10017}.
+However, a cookie that the browser sends by itself brings the risk of CSRF\@.
+Hence the Backend gives the Frontend a CSRF token and checks it on every request that changes data~\parencite{owasp_csrf}.
+
+\section{Technology Choices}\label{sec:technologies}
+The decisions above determine what the selected technologies must support.
+The next three subsections compare the options for the Frontend, the data storage, and the Backend.
+The last subsection covers the remaining tools.
+
+\subsection{Frontend}
+Client-side rendering~(\hyperref[sec:application_type]{Application Type}) works by rendering UI elements using code that runs in the browser,
+so this subsection chooses the language and the framework that are able to do that.
+
+Code that runs in the browser can be written in JavaScript~\parencite{js}, or in another language that is compiled to WebAssembly~\parencite{mdn_wasm_concepts}.
+JavaScript was chosen, because WebAssembly adds complexity that pays off only for heavy computation.
+The Frontend has no heavy computation, because its only heavy work, playing the audio, is done by the browser API~(\hyperref[sec:audio_delivery]{Audio Delivery}).
+The code is written in TypeScript~\parencite{typescript}, which adds type checks at build time and compiles to JavaScript.
+
+The Frontend uses a framework, because synchronizing UI elements by hand gets hard to keep correct
+when many parts show the same data, such as the Playback state~\parencite{react_declarative_def}.
+In the State of JavaScript 2025 survey~\parencite{stateofjs_2025}, the four most used front-end frameworks were
+React~\parencite{react}, Vue~\parencite{vue}, Angular~\parencite{angular}, and Svelte~\parencite{svelte}, in this order.
+Based on the documentation, all frameworks would be suitable for client-side rendering using the server data.
+React was chosen because the author wanted to learn the most used framework.
+
+\subsection{Data Storage}\label{sec:data_storage}
+The data of the application is kept in a relational database,
+because data with a fixed structure and many relations between its records fits a relational database better than a NoSQL database~\parencite{relational_vs_nosql}.
+Many of the entities in Figures~\ref{fig:domain_music} and~\ref{fig:domain_social} in \chapterref{ch:specification} are connected by many-to-many relations:
+Users follow Users, Artists create Songs, Collections contain Songs, and Users are members of Chats.
+The specific database is chosen in \hyperref[sec:backend]{Backend and Database}, because the Backend framework decides which databases can be used.
+
+Some data is kept outside the database.
+Short-lived data, such as the list of open Playback Devices, is kept in a separate in-memory store, because it exists only while the tabs are connected.
+Audio and images are kept as files on disk, because a standard web server can then serve them~(\hyperref[sec:audio_delivery]{Audio Delivery}).
+
+\subsection{Backend and Database}\label{sec:backend}
+Although using TypeScript with Node.js~\parencite{nodejs} would allow the Frontend and Backend to share types directly,
+Python~\parencite{python} was chosen for the Backend because the author wanted to gain more experience with the language.
+To work around this limitation, the Backend generates an OpenAPI schema~\parencite{openapi_spec} from its code, which the Frontend then uses to generate its types.
+
+The Backend also uses a framework, so it does not have to re-implement the common functions of a web server.
+The framework is chosen from the three most used Python web frameworks in the Python Developers Survey 2024~\parencite{python_survey_2024}:
+FastAPI~\parencite{fastapi}, Django~\parencite{django}, and Flask~\parencite{flask}.
+Table~\ref{tab:backend_frameworks} compares them by four needs of the Backend.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Python web frameworks comparison}
     \label{tab:backend_frameworks}
-    \begin{tabular}{p{0.24\textwidth}p{0.2\textwidth}p{0.22\textwidth}p{0.22\textwidth}}
+    \begin{tabular}{P{0.24\textwidth}P{0.2\textwidth}P{0.22\textwidth}P{0.22\textwidth}}
         \toprule
         \textbf{Need} & \textbf{Django} & \textbf{FastAPI} & \textbf{Flask} \\
         \midrule
         HTTP API with an OpenAPI schema & Third-party, for example Django REST framework~\parencite{drf} & Built in~\parencite{fastapi_features} & Third-party, for example flask-smorest~\parencite{flask_smorest} \\
-        ORM and migrations & Built in~\parencite{django,django_migrations} & Third-party, for example SQLAlchemy~\parencite{sqlalchemy} with Alembic~\parencite{alembic} & Third-party~\parencite{flask_design} \\
+        \addlinespace
+        Object-relational mapper~(ORM) and migrations & Built in~\parencite{django,django_migrations} & Third-party, for example SQLAlchemy \parencite{sqlalchemy} with Alembic~\parencite{alembic} & Third-party~\parencite{flask_design} \\
+        \addlinespace
         Sessions on the server and CSRF protection & Built in & Third-party$^a$ & Third-party$^a$ \\
-        WebSocket messages to many open tabs & Official project, Channels~\parencite{django_channels,channels_readme} & Third-party, for example broadcaster~\parencite{fastapi_websockets} & Third-party, for example Socket.IO~\parencite{socketio,flask_socketio} \\
+        \addlinespace
+        WebSocket groups & Official project, Channels~\parencite{django_channels,channels_readme} & Third-party, for example broadcaster~\parencite{fastapi_websockets} & Third-party, for example Socket.IO~\parencite{socketio,flask_socketio} \\
         \bottomrule
     \end{tabular}
 
@@ -284,114 +221,40 @@ Table~\ref{tab:backend_frameworks} compares them by the parts that the design ne
     \footnotesize
     $^a$~The built-in session keeps its data in a signed cookie in the browser~\parencite{flask_sessions,starlette_sessions}, so the server cannot end it~\parencite{session_auth}.
 \end{table}
+Django was chosen, because only it has three of the four needs built in or in an official project,
+so the Backend has fewer libraries to configure and keep up to date.
+In return, the OpenAPI schema comes from third-party packages~\parencite{drf,drf_spectacular}.
 
-Django was chosen because it is the only one of the three frameworks that has three of the parts built in or in an official project.
-The ORM and the sessions with CSRF protection are built in,
-and the WebSocket messages to many open tabs come from Channels, an official Django project~\parencite{channels_readme}.
-A third-party package has to keep up with each new version of the framework, so a framework upgrade can break it.
-FastAPI would need third-party packages for three of the parts, and Flask for all four~(Table~\ref{tab:backend_frameworks}).
-However, with Django, the HTTP API comes from Django REST framework, and its OpenAPI schema from drf-spectacular, another third-party package~\parencite{drf_spectacular,drf_schemas},
-while FastAPI has both built in.
-
-\subsection{Data Storage}\label{sec:data_storage}
-Figures~\ref{fig:domain_music} and~\ref{fig:domain_social} in \chapterref{ch:specification} show the entities of the application.
-Most of them are connected by many-to-many relations:
-Users follow Users, Users like Songs and Collections, Collections contain Songs,
-and Chats have several members.
-Because of these relations and the requirements, the store needs:
-\begin{itemize}
-    \item Joins, because one query reads several related entities, for example the newest Collections of the Users that a User follows.
-    \item Transactions, because one action writes several records, for example a new Song and its place in an Album.
-    \item Concurrent writes, because several Users can write at the same time, for example two Users who comment on the same Collection.
-    \item Search, because the results update while the User types~(non-functional requirement~\ref{nfr:search}).
-\end{itemize}
-Table~\ref{tab:data_storage} compares the types of stores by these needs.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Types of stores compared by the needs of the application}
-    \label{tab:data_storage}
-    \begin{tabular}{p{0.34\textwidth}p{0.1\textwidth}p{0.14\textwidth}p{0.14\textwidth}p{0.1\textwidth}}
-        \toprule
-        \textbf{Store} & \textbf{Joins} & \textbf{Transactions} & \textbf{Concurrent writes} & \textbf{Search} \\
-        \midrule
-        Plain files, such as CSV & No & No & No & No \\
-        Document database, such as MongoDB & Partly$^a$ & Yes~\parencite{mongodb_transactions} & Yes & Yes \\
-        Embedded relational database, such as SQLite~\parencite{sqlite_uses} & Yes & Yes & Partly$^b$ & Yes \\
-        Relational database with a server, such as PostgreSQL~\parencite{postgres} or MySQL & Yes & Yes & Yes & Yes \\
-        \bottomrule
-    \end{tabular}
-
-    \vspace{0.5em}
-    \footnotesize
-    $^a$~Through lookups between documents~\parencite{mongodb_lookup}. The usual model nests related data in one document,
-    so data in many-to-many relations is copied, and a change has to be repeated in every copy~\parencite{mongodb_many_to_many,mongodb_data_consistency}.
-    $^b$~One write at a time. The other writes wait~\parencite{sqlite_uses}.
-\end{table}
-
-A relational database was chosen because most relations in the data are many-to-many,
-and a relational database joins this data in one query.
-Django supports several relational databases~\parencite{django_databases}, among them SQLite, PostgreSQL, MySQL, MariaDB~\parencite{mariadb}, and Oracle.
-PostgreSQL was chosen because Django supports it best.
-First, Django offers similarity search in its ORM only for PostgreSQL~\parencite{django_postgres}.
-This search uses the extension \texttt{pg\_trgm}, which scores how similar two strings are by the groups of three characters they share, called \emph{trigrams}~\parencite{pg_trgm}.
-Hence a query with a typo still finds the result, as non-functional requirement~\ref{nfr:search} asks.
-With the other databases, the Backend would need raw SQL for this search,
-or a separate search engine such as Elasticsearch~\parencite{elastic}, which would add one more service to run and keep up to date.
-Second, on PostgreSQL, Django runs each migration in one transaction, so a migration that fails is rolled back~\parencite{django_migrations}.
-On MySQL, MariaDB, and Oracle, a failed migration has to be undone by hand, because none of them has transactions around changes to the schema~\parencite{django_migrations,django_databases,mariadb_implicit_commit}.
-For SQLite, Django changes the schema by copying whole tables, which can be slow and sometimes has bugs~\parencite{django_migrations}.
-
-Short-lived data, such as the list of open Playback Devices, is kept in a separate in-memory store,
-because it exists only while the tabs are connected and needs no durable storage.
-Audio and images are kept as files on disk, because the browser loads them over HTTP as files,
-for example the segments and the manifests of a Song.
+Since Django was chosen, the database has to be one of the five relational databases that Django officially supports:
+PostgreSQL~\parencite{postgres}, MariaDB, MySQL, Oracle, and SQLite~\parencite{django_databases}.
+Any of the five would fit the data~(\hyperref[sec:data_storage]{Data Storage}).
+PostgreSQL was chosen, because it was the most used database in the Stack Overflow Developer Survey 2024~\parencite{so_2024_survey}.
+It is also the only one of the five for which the Django ORM offers a trigram similarity search~\parencite{pg_trgm,django_postgres},
+so the typo-tolerant search needs no separate search engine such as Elasticsearch~\parencite{elastic}.
+In return, the search works only with PostgreSQL\@.
 
 \subsection{Other Technologies}\label{sec:other_technologies}
-Some work cannot run inside the request that starts it.
-If the Backend encoded an uploaded Song inside the request, a restart of the Backend would stop the encodings in progress,
-and nothing would start them again.
-Moreover, nothing would limit how many Songs are encoded at the same time,
-so a few uploads could slow down the HTTP API for all Users.
-Sending an email waits for an external mail service, so a slow service would delay the response to a sign-up.
-Periodic tasks, such as cleaning up uploads that did not finish, have no request at all.
-Hence the Backend runs this work as background tasks, and a separate process runs only a fixed number of them at a time.
-
-The in-memory store for short-lived data is Redis~\parencite{redis}.
-It also keeps the cache, the queue of background tasks, and the messages for the open tabs,
-so the application needs no other store for them.
-The background tasks run in Celery~\parencite{celery}, which uses the same Redis instance as its queue.
-Celery also stops a task that runs too long, and it runs a task again if its process stops.
-
-FFmpeg~\parencite{ffmpeg} decodes the accepted formats, encodes AAC and FLAC, and measures loudness,
-so one tool covers all three steps.
-Shaka Player~\parencite{shaka_player} was chosen because it plays both MPEG-DASH and HLS\@.
-Shaka Packager~\parencite{shaka_packager} was chosen to write the segments and the MPEG-DASH and HLS manifests, because it comes from the same project as Shaka Player.
-The project's own tool for preparing streams splits the work in the same way: FFmpeg only encodes the audio, and Shaka Packager writes the segments and the manifests~\parencite{shaka_streamer}.
-
-Caddy~\parencite{caddy} is the proxy in front of the Backend.
-It serves the Frontend and the HTTP API from one origin~(\hyperref[sec:authentication]{Authentication}).
-It was chosen because it gets and renews its TLS certificates by itself, so the deployment needs no separate tool for them,
-and because its whole configuration for this application is one short file.
-
-Table~\ref{tab:technologies} lists all chosen technologies.
+Besides the framework and the database, the decisions above need tools that prepare and play the audio,
+a way to run long tasks, and a store for short-lived data.
+Table~\ref{tab:other_technologies} gives each tool with a short reason.
 
 \begin{table}[htbp]
     \centering
-    \caption{Chosen technologies}
-    \label{tab:technologies}
-    \begin{tabular}{p{0.3\textwidth}p{0.6\textwidth}}
+    \caption{Tools for audio, background tasks and short-lived data}
+    \label{tab:other_technologies}
+    \begin{tabular}{P{0.25\textwidth}P{0.14\textwidth}P{0.51\textwidth}}
         \toprule
-        \textbf{Part} & \textbf{Choice} \\
+        \textbf{Need} & \textbf{Tool} & \textbf{Reason} \\
         \midrule
-        Frontend & React with TypeScript \\
-        Backend & Python with Django, Django REST framework, and Channels \\
-        Database & PostgreSQL \\
-        Short-lived data & Redis \\
-        Background tasks & Celery \\
-        Audio processing & FFmpeg and Shaka Packager \\
-        Player & Shaka Player \\
-        Proxy & Caddy \\
+        Player for MPEG-DASH and HLS & Shaka Player \parencite{shaka_player} & It plays both formats, so the HLS manifests written for iPhone need no second player. dash.js~\parencite{dashref} plays only MPEG-DASH\@. \\
+        \addlinespace
+        Validation and encoding & FFmpeg \parencite{ffmpeg} & One tool covers both steps, and it also measures the loudness for normalization. \\
+        \addlinespace
+        Segments and manifests & Shaka Packager \parencite{shaka_packager} & The makers of Shaka Player also offer a tool that encodes with FFmpeg and writes the segments and manifests with Shaka Packager~\parencite{shaka_streamer}. \\
+        \addlinespace
+        Background tasks for the steps after the validation & Celery \parencite{celery} & The encoding of a long Song can take minutes, so these steps run after the upload response, and the Artist does not wait for them. For such tasks, the documentation of Django recommends a separate worker process with a queue~\parencite{django_tasks}. \\
+        \addlinespace
+        Short-lived data, messages to the open tabs, task queue~(\hyperref[sec:server_client_communication]{Updates in Open Tabs}) & Redis \parencite{redis} & Channels officially supports only Redis for messages between processes in production~\parencite{channels_layers}, and Celery supports it as a stable broker~\parencite{celery_brokers}, so one store covers all three needs. \\
         \bottomrule
     \end{tabular}
 \end{table}

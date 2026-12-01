@@ -29,7 +29,7 @@
   <text class="item" x="91" y="190">Playlists</text>
   <text class="item" x="91" y="214">Albums</text>
 
-  <text class="title" x="450" y="108">Page</text>
+  <text class="title" x="450" y="108">View</text>
   <text class="item" x="450" y="142">Feed</text>
   <text class="item" x="450" y="166">Collection</text>
   <text class="item" x="450" y="190">User Profile</text>
@@ -45,5 +45,5 @@
   <text class="item" x="300" y="444">Progress</text>
   <text class="item" x="450" y="444">Volume</text>
   <text class="item" x="600" y="444">Playback Queue</text>
-  <text class="item" x="750" y="444">Playback Device</text>
+  <text class="item" x="750" y="444">Devices</text>
 </svg>

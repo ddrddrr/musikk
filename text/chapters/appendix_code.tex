@@ -1,27 +1,36 @@
 \chapter{Code Organization}\label{app:code_organization}
 Both the Backend and the Frontend group their code by feature.
-On the Backend, the code of the features is in Python packages (Django apps) in the \path{src/backend/musikk/} directory,
-and on the Frontend, it is in folders in the \path{src/frontend/musikk/src/features/} directory.
-A package or a folder can hold several features, and a feature can be split over several folders,
-so Table~\ref{tab:code_map} shows where each feature is.
+Backend features are organized into Python packages (Django apps) under \path{src/backend/musikk/}.
+Frontend features are organized into folders under \path{src/frontend/musikk/src/features/}.
+Since a package or folder can contain several features, and a feature can span several folders,
+Table~\ref{tab:code_map} shows where each feature is.
 
 \begin{table}[htbp]
     \centering
     \caption{Where each feature of the application is in the code}
     \label{tab:code_map}
-    \begin{tabular}{p{0.36\textwidth}p{0.22\textwidth}p{0.32\textwidth}}
+    \begin{tabular}{P{0.30\textwidth}P{0.28\textwidth}P{0.32\textwidth}}
         \toprule
         \textbf{Feature} & \textbf{Backend package} & \textbf{Frontend folder} \\
         \midrule
         Accounts and Users & \path{users} & \path{auth}, \path{user} \\
+        \addlinespace
         Songs and Collections & \path{streaming} & \path{songs}, \path{collections} \\
+        \addlinespace
         Search & \path{recommendations} & \path{search} \\
+        \addlinespace
         Posts, Comments, and Chats & \path{social} & \path{publications} \\
+        \addlinespace
         Notifications & \path{notifications} & \path{notifications} \\
+        \addlinespace
         Friend Activity & \path{streaming} & \path{friend-activity} \\
+        \addlinespace
         Live updates & \path{websockets} & \path{ws}$^a$ \\
+        \addlinespace
         Album upload & \path{streaming/audio} & \path{album-upload} \\
+        \addlinespace
         Playback and the Playback Queue & \path{streaming} & \path{player}, \path{playback}, \path{song-queue} \\
+        \addlinespace
         Layout and basic components & & \path{layout}, \path{ui} \\
         \bottomrule
     \end{tabular}

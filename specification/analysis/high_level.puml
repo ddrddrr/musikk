@@ -22,23 +22,23 @@ UpdateRelStyle($textColor="#2B3A55", $lineColor="#2B3A55")
 Person(user, "User")
 
 System_Boundary(musikk, "musikk") {
-    Container(frontend, "Frontend", "React, TypeScript", "Runs in the browser")
-    Container(proxy, "Proxy", "Caddy", "Serves the Frontend and media files")
+    Container(frontend, "Frontend", "React, TypeScript")
+    Container(proxy, "Proxy", "Caddy", "Serves Frontend and media files")
     Container(server, "Server", "Django, Daphne", "HTTP API and WebSocket connections")
     ContainerDb(storage, "File Storage", "Docker volumes", "Uploads, segments, manifests, images")
     ContainerDb(redis, "Redis", $descr="Cache, task queue, events, Playback Devices")
     ContainerDb(database, "Database", "PostgreSQL")
-    Container(worker, "Worker", "Celery, FFmpeg, Shaka Packager", "Runs the background tasks")
+    Container(worker, "Worker", "Celery", "Runs background tasks\n(audio processing, mail delivery, cleanups)")
 }
 
 System_Ext(mail, "Mail Service", "Mailgun")
 
 Rel_D(user, frontend, "Plays music, uploads Albums, chats")
 Rel_R(frontend, proxy, "API, WebSocket,\naudio", "HTTPS, WSS")
-Rel_R(proxy, server, "Forwards /api, /ws,\nchecks login for /media")
+Rel_R(proxy, server, "Forwards /api, /ws")
 Rel_D(proxy, storage, "Reads files")
 Rel_D(server, storage, "Writes files")
-Rel_D(server, redis, "Caches, queues tasks, sends events")
+Rel_D(server, redis, "Caches, queues tasks, sends and receives events")
 Rel_D(server, database, "Reads, writes")
 Rel_U(worker, storage, "Reads, writes")
 Rel_U(worker, redis, "Takes tasks, sends events")

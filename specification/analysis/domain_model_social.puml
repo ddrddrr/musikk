@@ -12,30 +12,31 @@ hide empty members
 skinparam classFontName "Arial"
 skinparam classAttributeFontName "Arial"
 skinparam linetype polyline
-skinparam nodesep 50
+skinparam nodesep 70
 skinparam ranksep 50
 
 ' Declaration order sets the order from left to right inside a row.
 class User
-class Chat
-class "Chat message" as Message
 abstract class Publication {
   Attachment: a Song, a Collection,
   or a User [0..1]
 }
 class Comment
 class Post
+' Notification is left of User, so the "follows" loop on the right keeps only its own multiplicities.
 class Notification {
   about: a Reply,
   a Chat message,
   or a new Follower
 }
+class Chat
+class "Chat message" as Message
 abstract class Collection
 class Song
 
 ' Follows are one-way. Two Users who follow each other are Friends.
 User "0..*" -- "0..*" User : follows >
-User "1" -- "0..*" Notification : < for
+Notification "0..*" -right- "1" User : for >
 User "1" -- "0..*" Publication : writes >
 User "2..*" -- "0..*" Chat : member of >
 
@@ -43,10 +44,13 @@ Publication <|-- Comment
 Publication <|-- Post
 Publication <|-- Message
 Chat "1" -- "0..*" Message : < in
-Post "0..1" -- "0..*" Post : < replies to
-Comment "0..1" -- "0..*" Comment : < replies to
-' A Comment is on exactly one Collection or one Song.
+' A Reply has the same kind as its parent, which the entry for Reply in chapter 4 says.
+Publication "0..1" -- "0..*" Publication : < replies to
+' A Comment is on exactly one Collection or one Song. PlantUML cannot draw
+' a UML {xor} between two links, so a note states the rule.
 Comment "0..*" -- "0..1" Collection : on >
 Comment "0..*" -- "0..1" Song : on >
+note "On exactly one Collection\nor one Song." as N_COMMENT
+Comment .. N_COMMENT
 
 @enduml

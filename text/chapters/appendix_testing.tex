@@ -1,0 +1,76 @@
+\chapter{User Test Tasks and Backend Tests}\label{app:testing}
+This appendix lists the 10 tasks of the user test~(\hyperref[sec:user_testing]{User Testing} in \chapterref{ch:user_testing_improvements}) with the wording of the form,
+and it gives the command that runs the automated tests of the Backend~(\hyperref[sec:functional_testing]{Functional Testing}).
+
+\section{User Test Tasks}
+The form opened with a link to the application and said that it works on desktops only.
+After each task, the form asked for the outcome
+(``Completed without help'', ``Completed but needed help or hints'', or ``Failed / gave up''),
+for the difficulty from 1 to 5, and ``Anything worth mentioning?''.
+Tasks 2, 4, and 10 also asked one extra question, which is given under the task.
+
+\begin{enumerate}
+    \item \textbf{``Sign up and set up your profile''} \\
+    ``Create a new account, verify your email, log in, and set a new display name (and profile picture, if you feel like it :)
+    If you want to help out even more, choose `I'm an artist' while signing up, so you are able to test the audio upload.''
+
+    \item \textbf{``Search for a song and play it''} \\
+    ``Use the search feature to find a song called Playstation Jungle.
+    Play it. Then pause it. They click play again and move the slider to start playing from another position.
+    P.S., prefferrably use the songs from this album in other tests as well, as songs from the other albums would mostly be white noise or pure sine waves.''
+
+    Extra question: ``Did the audio play smoothly (no stutters, no long buffering)''
+    (``Yes, smooth'', ``Mostly smooth, occasional stutter'', ``Often stuttered and stopped'', or ``Did not play at all'').
+
+    \item \textbf{``Work with the queue''} \\
+    ``Add three songs to the playback queue. Play first, add some more.
+    Click next/previous in the play bar to shift the songs. Clear the queue.''
+
+    \item \textbf{``Use the app on two tabs (devices) at once''} \\
+    ``Open Musikk in a new anonymous browser tab (or new browser) while keeping the first tab open.
+    Play some songs, adjust the volume in the active tab and move the play bar slider.
+    Verify that it has changed in the second tab as well. Transfer playback to the second tab. Resume playback.''
+
+    Extra question: ``Did the playback transfer feel quick and reliable?''
+    (``Yes, immediate'', ``Slight delay (1--3 seconds)'', ``Long delay (more than 3 seconds)'', or ``Did not work'').
+
+    \item \textbf{``Create a playlist''} \\
+    ``Create a new playlist. Add at least two songs to it.''
+
+    \item \textbf{``Follow another user''} \\
+    ``Find the user ddrddrr and follow them.
+    Open their profile and verify that it shows that you are following them.
+    Go to the connections tab and verify that the user shows under `followed'.
+    Optionally, If they are currently playing something, check whether you can see it in the friend activity view.''
+
+    The user ddrddrr is the account of the author.
+
+    \item \textbf{``Post on your feed and comment on an album''} \\
+    ``Create a new publication on your feed. Create a reply to it with an attached song.
+    Then open an album page and leave a comment on it.''
+
+    \item \textbf{``Change loudness preset''} \\
+    ``Start playing some song. Go to the settings and change the loudness preset. Verify that loudness has changed.''
+
+    After the test, the presets were replaced by one switch~(\hyperref[sec:testing_issues]{Issues and Fixes}).
+
+    \item \textbf{``Logout''} \\
+    ``Go to the settings page. Try to logout.''
+
+    \item \textbf{``(Optional) Create an album''} \\
+    ``If you've chosen `I'm an artist' when signing up, try to create an album. Name it `Test Upload *your username*'.
+    When uploading audio please use royalty-free music/your own recorded sounds, so there are no issues with copyright, since the application is publicly available.
+    If you do not have the proper audio, you can get the files at:'', followed by links to a folder on Google Drive and the same folder on Yandex Disk.
+
+    Extra question: ``How the upload time felt compared to the audio size?''
+    (``The upload was very fast'', ``The upload was reasonably fast'', or ``The upload was very long'').
+\end{enumerate}
+
+\section{Backend Tests}
+The tests of the Backend can run in the container of the Server.
+With the containers of the \hyperref[app:deployment]{Deployment} appendix running, this command runs all of them:
+% TODO: run this command at the submitted commit, check that all tests pass, and update the count in Functional Testing.
+\begin{minted}{bash}
+docker compose --env-file .env.prod -f docker-compose-prod.yml \
+    exec server python manage.py test
+\end{minted}

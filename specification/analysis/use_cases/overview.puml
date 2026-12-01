@@ -17,7 +17,7 @@ actor Artist as artist
 actor "Anonymous\nUser" as anon
 
 package "Social" {
-  usecase "Follow Users" as UC_FOLLOW
+  usecase "Follow or unfollow\nUser" as UC_FOLLOW
   usecase "View User Profile" as UC_PROFILE
   usecase "View Friend Activity" as UC_FRIEND
   usecase "Browse new Collections" as UC_NEW_COLL
@@ -44,7 +44,7 @@ package "Library and Search" {
 }
 
 package "Account" {
-  usecase "Edit profile" as UC_EDIT
+  usecase "Edit User Profile" as UC_EDIT
   usecase "Sign up" as UC_SIGNUP
   usecase "Log in" as UC_LOGIN
 }

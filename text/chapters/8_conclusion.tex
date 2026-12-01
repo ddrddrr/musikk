@@ -1,6 +1,7 @@
 \chapter{Conclusion}\label{ch:conclusion}
 The goal of this thesis was to design and implement a web application
-that combines the standard features of an audio streaming service with communication features.
+that combines the standard features of an audio streaming service with communication features,
+and to test its user interface with users.
 The application was built and deployed.
 It meets all Must Have requirements of \chapterref{ch:specification},
 and all Should Have requirements except two~(\chapterref{ch:user_testing_improvements}).
@@ -14,16 +15,15 @@ This combination is the main contribution of the thesis.
 
 The application was specified with a domain model, use case diagrams,
 and requirements prioritized with the MoSCoW criteria~(\chapterref{ch:specification}).
-For each main design decision, the alternatives were compared against these requirements~(\chapterref{ch:planning}).
+For each main design decision, the alternatives were compared against these requirements,
+and the layout of the main screen was based on the desktop app of Spotify~(\chapterref{ch:planning}).
 
-The application was tested with automated tests of the Backend, by hand in desktop browsers,
-and in a user test~(\chapterref{ch:user_testing_improvements}).
-The user test checked the interface with 11 participants,
-and 97 of their 106 attempts at the tasks were completed without help.
+The Backend was tested automatically, and the application was also tested manually in desktop browsers and in a user test~(\chapterref{ch:user_testing_improvements}).
+The user test involved 11 participants. They completed 97 of 105 task attempts without help.
 In particular, the communication features worked for all 11 participants.
-When participants needed help, it was mostly to find a feature, for example where to write a Post.
-These findings led to changes in the interface, such as a button for a new Post and tooltips on the icon buttons.
-The test also showed that Safari on a Mac played no audio, and this problem was fixed.
+Most requests for help involved finding a feature, such as where to write a Post.
+These findings led to interface changes, including a button for a new Post and tooltips on icon buttons.
+The test also found that audio did not play in Safari on a Mac. This issue was fixed.
 
 The application was built as a prototype for this thesis,
 and it is not yet ready to run as a public service~(\hyperref[sec:production_readiness]{Production Readiness}).
@@ -32,10 +32,9 @@ It also runs on one server, and it works only in desktop browsers.
 Moreover, the participants of the user test were friends and acquaintances of the author,
 so the test may have missed issues that other people would find.
 
-End-to-end tests in Chrome, Firefox, and Safari are one of the next steps, because they would find browser problems such as the one in Safari
-before Users meet them~(\hyperref[sec:improvements]{Further Improvements}).
+End-to-end tests in Chrome, Firefox, and Safari are a next step because they could find browser problems such as the Safari issue
+before Users encounter them~(\hyperref[sec:improvements]{Further Improvements}).
 Moreover, a mobile layout would let Users listen on their phones.
 
-Finally, the question of whether Users would actually 
-use the communication features of the application is still open.
+Finally, it remains unknown whether Users would use the communication features of the application in practice.
 A study that follows more Users over a longer time could answer this question.

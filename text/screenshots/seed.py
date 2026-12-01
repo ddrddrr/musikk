@@ -3,6 +3,7 @@
 run.sh calls it from src/backend/musikk, with the environment that points Django at the screenshot database:
     python seed.py seed <ids.json>   # everything, then the IDs that shots.js needs
     python seed.py friends_playing   # the Friends count as playing again, right before a screenshot
+    python seed.py notifications     # Notifications for the User, right before the Notifications shot
 
 All names, texts, and images are made up. The audio is a generated tone.
 """
@@ -31,6 +32,12 @@ from django.contrib.contenttypes.models import ContentType  # noqa: E402
 from django.core.files import File  # noqa: E402
 from django.db import transaction  # noqa: E402
 from django.utils import timezone  # noqa: E402
+from notifications.models import (  # noqa: E402
+    ChatMessageNotification,
+    FollowerNotification,
+    NotificationProfile,
+    ReplyNotification,
+)
 from PIL import Image, ImageDraw, ImageFilter, ImageFont  # noqa: E402
 from social.models.chat import Chat, ChatMember  # noqa: E402
 from social.models.publication import Publication  # noqa: E402
@@ -642,10 +649,54 @@ def upload_draft() -> Collection:
     return col
 
 
+def notifications() -> None:
+    """One Notification of each type for the User: a Reply, a Chat message, and a new Follower.
+
+    shots.js calls it right before the Notifications shot, so the other shots show no unread count in the header.
+    The Notifications are written with bulk_create, which sends no WebSocket event.
+    """
+    lena = user("lena@example.com")
+    mira = user("mira@example.com")
+    nightowl = user("nightowl@example.com")
+    user_ct = ContentType.objects.get_for_model(BaseUser)
+
+    post = Publication.objects.get(created_for_type=user_ct, author=lena, parent__isnull=True)
+    reply = Publication.objects.create(
+        author=mira,
+        content="Saved it, Moss is perfect for reading.",
+        created_for_type=user_ct,
+        created_for_id=lena.pk,
+        parent=post,
+    )
+    set_date(reply, 35)
+    reply_n = ReplyNotification.objects.bulk_create(
+        [ReplyNotification(orig_publication=post, reply_publication=reply)]
+    )[0]
+    set_date(reply_n, 35)
+
+    # the message of the running example, in which Tomas sends "Paper Boats"
+    chat_ct = ContentType.objects.get_for_model(Chat)
+    message = Publication.objects.get(created_for_type=chat_ct, author=user("tomas@example.com"))
+    chat_n = ChatMessageNotification.objects.bulk_create(
+        [ChatMessageNotification(message=message, chat_id=message.created_for_id, receiver=lena)]
+    )[0]
+    set_date(chat_n, CHAT_MESSAGES[0][2])
+
+    UserFollow.objects.get_or_create(from_user=nightowl, to_user=lena)
+    follow_n = FollowerNotification.objects.bulk_create([FollowerNotification(sender=nightowl, receiver=lena)])[0]
+    set_date(follow_n, 4)
+
+    # the User last opened the Notifications 20 minutes ago, so only the Reply counts as read
+    NotificationProfile.objects.filter(user=lena).update(read_at=timezone.now() - timedelta(minutes=20))
+    print("notifications")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "seed":
         seed(sys.argv[2])
     elif sys.argv[1] == "friends_playing":
         friends_playing()
+    elif sys.argv[1] == "notifications":
+        notifications()
     else:
         raise SystemExit(f"unknown command {sys.argv[1]}")

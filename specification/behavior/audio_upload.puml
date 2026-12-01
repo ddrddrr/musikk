@@ -4,8 +4,7 @@
 
 ' The upload of one Song into a draft Album, at container level.
 ' Source: streaming/api/v1/views/collections.py (the upload view, save then validate at l.362-368),
-' streaming/audio/tasks.py (the task, manifest paths at l.95-108), features/album-upload/api/queries.ts (the reload),
-' streaming/api/v1/serializers/collections.py (publishing the Album).
+' streaming/audio/tasks.py (the task, manifest paths at l.95-108), features/album-upload/api/queries.ts (the reload).
 
 skinparam sequenceMessageAlign center
 skinparam maxMessageSize 200
@@ -22,7 +21,7 @@ frontend -> server : POST /collections/<album>/songs\n(file, operation ID)
 server -> storage : save the uploaded file
 server -> server : validate the file
 server -> db : Song with status queued
-server -> redis : the encoding task\n(Song ID)
+server -> redis : the processing task\n(Song ID)
 server --> frontend : 202 Accepted
 worker -> redis : take the task
 worker -> storage : versions, segments,\nmanifests
@@ -32,7 +31,6 @@ else failure
     worker -> db : status failed
 end
 worker -> frontend : WebSocket event song.upload\n(through Redis and the Server)
-frontend -> server : GET /collections/<album>/songs\n(load the Songs again)
-frontend -> server : PATCH /collections/detail/<album>\n(draft = false)
+frontend -> server : GET /collections/<album>/songs\n(load the Song statuses again)
 
 @enduml

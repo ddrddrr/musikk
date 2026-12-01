@@ -1,30 +1,33 @@
-\chapter{Reasons for the Won't Have Features}\label{app:wont_have}
-% TODO: expand each item a bit.
-Four features that every major streaming service has were left out, because they are not required for the goal of the thesis~(\hyperref[sec:left_out]{Won't Have Features} in \chapterref{ch:specification}).
-This appendix describes the work that each of them would need.
+\chapter{Features Needed for Production Use}\label{app:wont_have}
+Four standard features were left out of the scope of the thesis, because its goal does not require them~(\hyperref[sec:left_out]{Won't Have Features} in \chapterref{ch:specification}).
+This appendix describes what each of them would involve if the application became a public service.
 
-A recommendation engine is a separate system.
-It needs either the History of many Users or data that describes Songs, such as genres or tags~\parencite{recommender_survey,spotify_recommendations}.
-Before it could work, the application would need many more Users, or genres and tags for its Songs.
+\section{Recommendation Engine}
+A recommendation engine learns either from the History of many Users or from data that describes Songs, such as their genre~\parencite{recommender_survey,spotify_recommendations}.
+In a public service with many Users, an engine of the first kind could learn from the History that the application already keeps for every User.
+An engine of the second kind would need such data for every Song, and the application does not collect it.
 
-For offline Playback, the browser would need its own copy of the Playback state and the Playback Queue,
-which the server keeps for all Playback Devices of a User.
-When the connection comes back, this copy would have to be merged with the state of the other Playback Devices.
+\section{Offline Playback}
+For offline Playback, the browser would have to store the segments and manifests of the Songs that the User downloads.
+It would also need its own copy of the Playback and the Playback Queue, which the Server keeps for all Playback Devices of a User.
+When the network connection returns, the browser would have to merge this copy with the changes made on the other Playback Devices in the meantime.
+In addition, the Server would have to add the Songs played offline to the History of the User.
 
-Licensing means that the service checks whether the uploader holds the rights to a song,
-removes a song after a report, and pays royalties to the rights holders~\parencite{spotify_ip_policy,spotify_royalties}.
-Most of this is a legal and organizational process: contracts with distributors or labels,
-a person who reviews reports, and payments~\parencite{spotify_getting_music}.
-The application has few Users and no payments.
-Therefore, it assumes that Artists upload only music they hold the rights to.
-It does not check this, and it has no terms of use.
-% TODO: no source says that DRM protects downloaded songs, or that contracts are the main reason for DRM.
-Streaming services use DRM mostly to meet the terms of their licensing contracts with labels~\parencite{amazon_10k_2025,apple_10k_2024,tme_20f_2025}
-and to protect songs downloaded for offline playback.
-The application has neither, so it does not need DRM\@.
-In a browser, DRM would also need a license server that Google approves for Widevine and Apple approves for FairPlay~\parencite{shaka_packager_widevine,fairplay_streaming},
-or a paid DRM service~\parencite{widevine_providers}.
-The delivery of the audio would stay the same.
-The Worker could encrypt the segments with Shaka Packager~\parencite{shaka_packager_drm}, which already writes them.
-With Shaka Player, the Frontend could pass the license from the license server to the browser through Encrypted Media Extensions~\parencite{shaka_player_drm,w3c_eme}.
-Hence DRM needs a license server and one more step in the packaging.
+\section{Licensing}
+On a large streaming service, a distributor or a label delivers the music, and the service pays the royalties to the rights holders through it~\parencite{spotify_getting_music,spotify_royalties}.
+The service can also remove music after a report from a rights holder~\parencite{spotify_ip_policy}.
+
+In this application, Artists upload their Songs themselves, without a distributor or a label.
+A public service would need the four parts that \hyperref[sec:production_readiness]{Production Readiness} in \chapterref{ch:user_testing_improvements} names:
+a check of the rights, terms of use, a way to report a Song, and the payment of royalties.
+Most of this work is legal and organizational rather than technical.
+
+\section{Digital Rights Management}
+Some labels and other content providers require DRM before they put their music on a service~\parencite{apple_10k_2024,amazon_10k_2025}.
+A public service with music from labels would therefore need DRM\@.
+Without it, any logged-in User can save the segments and play them outside the application.
+
+DRM would keep the delivery of the audio as it is, but it would need a license server and one more step in the packaging.
+In a browser, the license server has to be approved by Google for its DRM system Widevine and by Apple for its DRM system FairPlay~\parencite{shaka_packager_widevine,fairplay_streaming}.
+For the packaging step, the Worker could encrypt the segments with Shaka Packager~\parencite{shaka_packager_drm}, which already writes them.
+The Frontend would only have to give Shaka Player the address of the license server~\parencite{shaka_player_drm}.

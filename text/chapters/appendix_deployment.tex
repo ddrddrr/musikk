@@ -1,16 +1,14 @@
 \chapter{Deployment}\label{app:deployment}
-This appendix gives the steps to run the application from its source code on a new machine,
-in the same Docker containers as on musikk.stream.
-The \path{README.md} file in the root folder of the source code has the same steps,
-and also the setup for development.
+This appendix gives the steps for running the application from its source code on a new machine, with the same Docker setup as musikk.stream.
+The \path{README.md} file in the root folder of the source code has the same steps, plus the development setup.
 
 \section{Versions}
-Table~\ref{tab:versions} lists the versions of the main parts.
-The Backend packages are locked in \path{src/backend/uv.lock}, and the Frontend packages in \path{src/frontend/musikk/package-lock.json}.
+Table~\ref{tab:versions} lists the versions of the main libraries and tools used.
+The Backend packages are listed in \path{src/backend/uv.lock}, and the Frontend packages in \path{src/frontend/musikk/package-lock.json}.
 
 \begin{table}[htbp]
     \centering
-    \caption{Versions of the main parts}
+    \caption{Versions of the main tools and libraries}
     \label{tab:versions}
     \begin{tabular}{ll}
         \toprule
@@ -47,16 +45,16 @@ Every command runs in the WSL shell, because PowerShell and cmd are not supporte
 Other Linux distributions and Podman were not tested.
 
 \section{Steps}
-The steps below run the application on a local machine.
-The section \hyperref[sec:public_server]{Public Server} lists what changes on a public server.
-Each \texttt{make} target is a short form of one \texttt{docker compose} command in the \path{Makefile},
+Follow these steps to run the application locally.
+The section \hyperref[sec:public_server]{Public Server} lists the changes for a public server.
+Each \texttt{make} target wraps one \texttt{docker compose} command in the \path{Makefile},
 so the \texttt{make} tool is optional.
 \begin{enumerate}
     \item Install Docker:
     \begin{itemize}
         \item macOS on Apple Silicon: Docker Desktop.
         \item Windows: WSL2 with Ubuntu, and either Docker Desktop with the WSL integration turned on,
-        or Docker Engine installed inside WSL.
+        or Docker Engine installed inside WSL\@.
         \item Debian and Ubuntu: Docker Engine with the Compose plugin from the repository of Docker.\footnote{\url{https://docs.docker.com/engine/install/}}
         If \texttt{docker} needs \texttt{sudo} on the machine, put \texttt{sudo} before the commands below.
     \end{itemize}
@@ -112,14 +110,14 @@ for example \texttt{HTTP\_PORT=8080} or \texttt{HTTPS\_PORT=8443}.
 With \texttt{HTTP\_PORT=8080}, the application is at \path{http://localhost:8080}.
 
 \section{Public Server}\label{sec:public_server}
-A public server needs a domain that points to it, ports 80 and 443 open,
-and an account at a mail service, for example Mailgun.
+A public deployment needs a domain that points to the server, open ports 80 and 443,
+and an account with a mail service, such as Mailgun.
 The steps are the same as on a local machine, with these changes:
 \begin{itemize}
     \item Step~\ref{step:deploy_env} copies \path{.env-server-example} instead of \path{.env-docker-example}.
     Every value that this file marks with \texttt{!!!SET} gets a new value:
     \texttt{SECRET\_KEY}, \texttt{SIGNUP\_PASSWORD}, the passwords of the Database and Redis, and the key of the mail service.
-    When \texttt{SIGNUP\_PASSWORD} is set, the sign-up form asks for it, so only people who got it can create an account.
+    When \texttt{SIGNUP\_PASSWORD} is set, the sign-up form asks for it, so only people with the password can create an account.
     \texttt{EMAIL\_DELIVERY\_BACKEND} selects the mail service, which is Mailgun in this file.
     A value must not contain \texttt{\$}, because Docker Compose reads it as the start of a variable.
     \item The file has the domain musikk.stream in \texttt{SERVICE\_URL}, \texttt{FRONTEND\_URL}, and \texttt{DJANGO\_ALLOWED\_HOSTS}.

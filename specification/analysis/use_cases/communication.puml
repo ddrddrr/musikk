@@ -8,46 +8,48 @@ skinparam ranksep 45
 
 actor User as user
 
-package "Notifications" {
-  usecase "View notifications" as UC_NOTIF
+package "Communication" {
+  package "Notifications" {
+    usecase "View Notifications" as UC_NOTIF
 
-  note bottom of UC_NOTIF
-    On a Reply, a new Follower,
-    or a new Chat message.
-  end note
-}
-
-package "Publications" {
-  package "Feed" {
-    usecase "Browse Feed" as UC_BROWSE
-    usecase "Filter Feed by relation\n(Friends / Followed / Yours / All)" as UC_FILTER
-    usecase "Post on Feed" as UC_POST
-  }
-
-  package "Comments" {
-    usecase "Comment on Collection\nor Song" as UC_COMMENT
-
-    note bottom of UC_COMMENT
-      Only on public Albums and
-      Playlists, and on the Songs
-      of public Albums.
+    note bottom of UC_NOTIF
+      On a Reply, a new Follower,
+      or a new Chat message.
     end note
   }
 
-  ' Reply is outside Feed and Comments, because it extends use cases in each of them.
-  usecase "Reply to Publication" as UC_REPLY
-}
+  ' A Chat message is a Publication too (domain_model_social.puml), so Chat is inside Publications.
+  package "Publications" {
+    package "Feed" {
+      usecase "Browse Feed" as UC_BROWSE
+      usecase "Filter Feed by relation\n(Friends / Followed / Yours / All)" as UC_FILTER
+      usecase "Post on Feed" as UC_POST
+    }
 
-' Attach is outside Publications and Chat, because it extends use cases in each of them.
-usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+    package "Comments" {
+      usecase "Comment on Collection\nor Song" as UC_COMMENT
 
-package "Chat" {
-  usecase "Start direct Chat" as UC_START_CHAT
-  usecase "Create group Chat" as UC_GROUP_CHAT
-  usecase "Send Chat message" as UC_CHAT_MSG
-  usecase "View Chat Attachments" as UC_CHAT_ATT
+      note bottom of UC_COMMENT
+        Only on public Albums and
+        Playlists, and on the Songs
+        of public Albums.
+      end note
+    }
 
-  note "Only with Friends." as N_FRIENDS
+    package "Chat" {
+      usecase "Start direct Chat" as UC_START_CHAT
+      usecase "Create group Chat" as UC_GROUP_CHAT
+      usecase "Send Chat message" as UC_CHAT_MSG
+      usecase "View Chat Attachments" as UC_CHAT_ATT
+    }
+
+    ' Outside Chat, so the Chat package stays one column wide and the arrows of Reply and Attach enter it from the side.
+    note "Only with Friends." as N_FRIENDS
+
+    ' Reply and Attach are outside Feed, Comments, and Chat, because they extend use cases in each of them.
+    usecase "Reply to Publication" as UC_REPLY
+    usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+  }
 }
 
 
@@ -60,17 +62,15 @@ user -- UC_START_CHAT
 user -- UC_GROUP_CHAT
 user -- UC_NOTIF
 
-' The hidden link keeps Chat right below Publications.
-UC_CHAT_MSG -[hidden]> UC_COMMENT
-
 UC_BROWSE <.. UC_FILTER : <<extend>>
 
-UC_POST <.. UC_REPLY : <<extend>>
-UC_COMMENT <.. UC_REPLY : <<extend>>
+' The longer arrows put Reply and Attach to the right of all three packages, so no line crosses a package title.
+UC_POST <... UC_REPLY : <<extend>>
+UC_COMMENT <... UC_REPLY : <<extend>>
+UC_CHAT_MSG <... UC_REPLY : <<extend>>
 
-UC_POST <.. UC_ATTACH : <<extend>>
-UC_COMMENT <.. UC_ATTACH : <<extend>>
-' The longer arrow puts Attach to the right of both packages, so no line crosses a package title.
+UC_POST <... UC_ATTACH : <<extend>>
+UC_COMMENT <... UC_ATTACH : <<extend>>
 UC_CHAT_MSG <... UC_ATTACH : <<extend>>
 
 UC_START_CHAT .. N_FRIENDS

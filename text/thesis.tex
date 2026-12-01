@@ -46,24 +46,25 @@
     type        = bc,
     author      = Kirill Vorozhtsov,
     gender      = m,
-    advisor     = {Mgr. Luděk Bártek, Ph.D},
+    advisor     = {Mgr. Luděk Bártek, Ph.D.},
     title       = {Music Management Application},
-    keywords    = {Audio Streaming, Python, JavaScript, Web Application, WebSockets},
-    % TODO: say "communication features" instead of "social interactions" and "built-in social features".
+    keywords    = {Audio Streaming, Web Application, Communication Features, Chat, Comments, Playback Synchronization, User Testing},
     abstract    = {%
-    This bachelor's thesis aims to develop
-    a web-based music management and streaming platform focused on social interactions between users.
+    Listeners often talk about the music they stream in messaging apps, outside the streaming services.
+    None of the reviewed streaming services that are available outside China
+    combines the main communication features of social network sites: chats, posts, and comments.
+    This thesis designs and implements a web application that combines the standard features
+    of an audio streaming service with these communication features, and it tests the user interface with users.
 
-    The theoretical part presents a survey that analyzes people's
-    music listening habits, showing that such a platform could attract a user base.
-    It then compares existing music-related services with built-in social
-    features and derives functional and non-functional requirements for the proposed system.
-    Then, based on these requirements, suitable technologies and architectural patterns are selected.
+    The thesis first analyzes the problem with a survey on how people listen to music and talk about it,
+    and with a review of existing streaming services.
+    It then specifies the application with a domain model, use case diagrams, and requirements,
+    and compares the alternatives for each main design decision.
 
-    The practical part describes the built application and explains the choices behind each feature.
-    It then discusses the user testing outcomes and lists possible improvements.
-
-    The result is a fully functional and deployed application.
+    The deployed application meets all Must Have requirements and all but two Should Have requirements.
+    In a user test with 11 first-time participants, 97 of 105 task attempts were completed without help.
+    The communication features worked for all participants.
+    The test findings led to interface changes.
     },
     thanks      = {%
     I would like to thank Mgr. Luděk Bártek, Ph.D., for his time and valuable advice throughout the preparation of this thesis.
@@ -97,6 +98,9 @@
 }
 \usepackage{floatrow} %% Putting captions above tables
 \floatsetup[table]{capposition=top}
+\usepackage{array}
+%% A p column whose text is aligned left, so long words in narrow table cells do not stretch the spaces.
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage[babel]{csquotes}
 \usepackage{graphicx}
 \usepackage{pdfpages}
@@ -111,6 +115,16 @@
 \newcommand{\chapterref}[1]{%
     \textbf{\hyperref[#1]{Chapter~\ref*{#1}}}%
 }
+% One question of the survey appendix. The label lets the text link to the question
+% by its number, and the box keeps the question and its chart on one page.
+\newcounter{surveyquestion}
+\newenvironment{surveyquestion}[1]{%
+    \par\bigskip\noindent\begin{minipage}{\textwidth}%
+    \refstepcounter{surveyquestion}\label{#1}%
+    \textbf{Question~\thesurveyquestion.}~%
+}{%
+    \end{minipage}\par
+}
 
 \begin{document}
     \input{chapters/1_intro}
@@ -121,12 +135,14 @@
     \input{chapters/7_testing_evaluation}
     \input{chapters/8_conclusion}
     % The bibliography comes before the appendices, so they do not count toward the extent (P1).
-    % The appendices follow the order of their first mention in the body. The survey appendix comes first once it exists.
+    % The appendices follow the order of their first mention in the body.
     \printbibliography[heading=bibintoc]
     \appendix
+    \input{chapters/appendix_survey}
     \input{chapters/appendix_use_cases}
     \input{chapters/appendix_wont_have}
     \input{chapters/appendix_deployment}
     \input{chapters/appendix_code}
     \input{chapters/appendix_audio}
+    \input{chapters/appendix_testing}
 \end{document}

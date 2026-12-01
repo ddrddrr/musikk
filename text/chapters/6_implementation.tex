@@ -1,19 +1,15 @@
 \chapter{Implementation}\label{ch:implementation}
 
-This chapter describes the built application: its parts and how its main features work.
-\chapterref{ch:planning} gives the reasons for the main choices, so this chapter points back to it instead of repeating them.
-
-Most figures show one running example.
-In it, an Artist uploads an Album, and a User plays this Album in two browser tabs on two computers.
-A Friend of the User then sends the User a Song from this Album in a Chat.
+This chapter describes the built application and its main features.
+Most sections follow the same running example: an Artist uploads an Album, and a User plays it in two browser tabs on two computers.
+The User's Friend then sends the User a Song from the Album in a Chat.
 
 
 \section{System Overview}\label{sec:system_overview}
-This section shows the main parts of the application and how they talk to each other.
-
-Figure~\ref{fig:architecture} shows the main services of the application in the C4 container notation~\parencite{c4_model}.
-The browser talks only to the Proxy.
-Behind the Proxy, the Server and the Worker share three datastores: Redis, the Database, and the File Storage.
+Figure~\ref{fig:architecture} shows the services of the application in the C4 container notation~\parencite{c4_model}.
+The Frontend communicates to the Backend only through the Proxy. 
+In addition, the Proxy serves static and media (images, audio) files for the Frontend.
+The Proxy is a Caddy~\parencite{caddy} web server, chosen because it manages TLS certificates by itself~\parencite{caddy_https}.
 
 \begin{figure}[htbp]
     \centering
@@ -23,328 +19,167 @@ Behind the Proxy, the Server and the Worker share three datastores: Redis, the D
 \end{figure}
 
 The Backend consists of the Server and the Worker.
-The Server is a Daphne~\parencite{daphne} web server, which serves both the HTTP API and the WebSocket connections.
-The Frontend reads and changes data over the HTTP API,
-and each tab also keeps one WebSocket connection to the Server~(\hyperref[sec:server_client_communication]{Updates in Open Tabs} in \chapterref{ch:planning}).
-Over this connection, the Frontend sends \emph{actions}, such as a pause,
-and the Server sends \emph{events}, such as the signal that a new Chat message has arrived.
+The server processes client requests and manages data.
 The Worker runs all background tasks: it prepares the uploaded Songs for streaming, sends emails,
-and runs the periodic cleanups~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
+and runs the periodic cleanups.
 
-The Proxy, Server, Worker, Database, and Redis run in Docker containers on one machine, and Docker Compose manages them~\parencite{docker_compose}.
-The \hyperref[app:deployment]{Deployment} appendix gives the steps to run the application on a new machine.
-It also lists the main tools used and their versions.
-The \hyperref[app:code_organization]{Code Organization} appendix shows where each feature is in the code.
+The Frontend reads and changes data over the HTTP API,
+and each tab also keeps one WebSocket connection to the Server.
+Over this WebSocket connection, the Frontend sends \emph{actions}, such as a Playback pause,
+and the Server sends \emph{events}, such as the new Playback position.
+The Server hands the background tasks to the Worker through a queue in Redis,
+and both the Server and the Worker send WebSocket events to the open tabs through Redis~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
+
+The Proxy, Server, Worker, Database, and Redis run as Docker containers managed by Docker Compose~\parencite{docker_compose}.
+The \hyperref[app:deployment]{Deployment} appendix gives the steps to run the application,
+and the \hyperref[app:code_organization]{Code Organization} appendix shows where each feature is in the code.
 
 
 \section{User Interface}\label{sec:user_interface}
-Figure~\ref{fig:ui_home} shows the home view of the application, while a Song plays in the player bar.
-The left column lists the library of the User, and the right column shows Friend Activity.
-The center column shows the newest Playlists and Albums,
-and the newest Collections of the followed Users and of the Friends of the User~(functional requirement~\ref{fr:browse_new}).
-Other views, for example a Collection or a Chat, open in the center column.
+Figure~\ref{fig:ui_home} shows the home view of the application.
+The header and the player bar belong to one layout component, which stays on the screen in every view.
+When the User opens another view, the browser does not load a new page.
+Instead, the Frontend uses React Router~\parencite{reactrouterdom} to replace only the content between the header and the player bar~(\hyperref[sec:application_type]{Application Type} in \chapterref{ch:planning}).
+The audio element is in the player bar, so it is never removed, and Playback does not stop.
+If a view fails while it renders, an appropriate error message is rendered instead, while the header, the player bar, and Playback stay.
 
 \begin{figure}[htbp]
     \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
     \includegraphics[width=0.9\textwidth]{diagrams/design/home_window}
     \caption{The home view with the newest Collections}
     \label{fig:ui_home}
 \end{figure}
 
-The audio element of the player is in the player bar, which stays on the screen when the User opens another view.
-Hence the audio element is never removed, and Playback does not stop~(non-functional requirement~\ref{nfr:continuous_playback}).
-If a view fails while it renders, a message without technical details takes its place,
-so the header and the player bar stay and Playback continues~(non-functional requirement~\ref{nfr:error_message}).
-
 The whole interface is styled with Tailwind CSS~\parencite{tailwindcss}.
-Its basic components, for example buttons, dialogs, and sliders,
-were copied from shadcn/ui~\parencite{shadcn} into the \path{ui} folder and then adapted.
+Some of the basic interface components, for example buttons or sliders,
+were copied from shadcn/ui~\parencite{shadcn} and then adapted.
 
 
-\section{Music Library}\label{sec:music_library}
-The library of a User contains Liked Songs, History, the Playlists and Albums of the User,
-and the Collections that the User liked~(functional requirement~\ref{fr:likes}).
-Figure~\ref{fig:ui_album} shows the view of a Collection with the Album of the running example.
-One of its Songs plays, and the Comments of this Song are open next to the list of Songs.
-Figure~\ref{fig:domain_music} in \chapterref{ch:specification} shows the entities of the music library,
-and the tables of the Database follow this figure except in two places: the types of Collections, and the Songs in a Collection.
+\section{Album Upload}\label{sec:album_upload}
+Songs get added to the application only through the upload of an Album.
+Figure~\ref{fig:upload_page} shows the upload view, where each Song of the Album has its own status: queued, processing, ready, or failed.
+The Album can be published only when every Song is ready.
 
 \begin{figure}[htbp]
     \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
+    \includegraphics[width=0.9\textwidth]{diagrams/design/upload_window}
+    \caption{The upload view with the status of each Song}
+    \label{fig:upload_page}
+\end{figure}
+
+The Frontend creates the Album as a draft and then uploads its Songs.
+Each Song is uploaded in its own request and prepared in its own Worker task, so a Song that fails does not stop the others and can be independently retried.
+Figure~\ref{fig:album_upload} shows the upload of one Song.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{diagrams/behavior/audio_upload}
+    \caption[The upload of one Song]{The upload of one Song.}
+    \label{fig:album_upload}
+\end{figure}
+
+Each upload request contains an \emph{operation ID} (step 1).
+If the Frontend sends the same request again after a lost response,
+the Server finds the Song with this ID and returns it instead of creating a second one.
+The Server saves the uploaded file (step 2) and validates it (step 3).
+The validation runs inside the upload request and not in the Worker, since it is fast,
+and a file that fails it is rejected right away.
+
+For a valid file, the Server saves the Song with the status queued and creates a processing task for the Worker.
+The Worker processes the Song in the background~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}),
+so the response does not wait until it finishes.
+The \hyperref[app:audio_details]{Audio Processing Pipeline Details} appendix gives the details of the validation and of the encoded versions:
+lossy versions for every upload, and also a lossless one for a lossless upload.
+
+When the Worker changes the status of a Song, it sends a WebSocket event to the tab of the Artist (step 11),
+and the upload view loads the status of each Song again (step 12).
+A failed Song shows the reason for the failure, and a button lets the Artist upload the same file again.
+
+
+\section{Music Library}\label{sec:music_library}
+Figure~\ref{fig:ui_album} shows the Album from the running example after it is published, with the Comments of one of its Songs.
+The Comment list opens next to the Song list, so the User can comment on several Songs or on the Collection without leaving the view.
+
+\begin{figure}[htbp]
+    \centering
     \includegraphics[width=0.9\textwidth]{diagrams/design/main_screen}
     \caption{The view of an Album with the Comments of a Song}
     \label{fig:ui_album}
 \end{figure}
 
-The figure shows four types of Collections: Album, Playlist, Liked Songs, and History.
-The types add no fields to those of a Collection,
-so one table with a field for the type stores all of them, which is known as \emph{single table inheritance}~\parencite[278]{fowler_peaa}.
-Hence one set of endpoints on the Backend and one view on the Frontend serve all four types.
-However, the types still differ in their rules, so the shared endpoints have to check the type.
-% TODO: Artists can delete Albums since db77fe4 (24 November), so this example and the one two lines below are out of date.
-For example, only Artists can create Albums, and only Playlists can be deleted.
-A Song added to an Album is a new upload, while a Song added to a Playlist already exists~(functional requirement~\ref{fr:playlists}).
-Without these checks, a request could, for example, delete an Album.
+The library on the left holds Liked Songs, History, and the Collections that the User created or liked.
+The home view in Figure~\ref{fig:ui_home} lists the newest Playlists and Albums,
+and the Collections that followed Users and Friends have created or liked.
 
-In the figure, a Collection contains Songs in an order.
-Each Song in a Collection is stored as a \emph{collection song}, which holds the Song, the Collection, and the position.
-Most endpoints that act on one Song take a collection song and not a Song, because a request also has to identify the Collection.
-The Server checks that the User may read this Collection, and Playback continues in it from the position of the collection song.
-For example, when the User plays a Song in History, Playback continues with the rest of History from this place.
+Liked Songs, History, Playlists, and Albums are the four types of Collections in Figure~\ref{fig:domain_music}, and all four open in the same view as the Album.
+They have the same fields, so one table with a field for the type stores all of them, which is known as \emph{single table inheritance}~\parencite{fowler_peaa}.
+Hence one set of endpoints on the Backend and one view on the Frontend can work with all four types, for example to create or delete a Playlist.
+In return, each shared endpoint has to check the type, because the types allow different actions.
+For example, only Artists can create Albums, and Liked Songs and History can be neither created nor deleted.
 
 
-\section{Communication}\label{sec:communication}
-Figure~\ref{fig:domain_social} in \chapterref{ch:specification} shows the entities of the communication features.
-Figure~\ref{fig:chat_attachment} shows one of them in the interface.
-In a Chat, the Friend of the running example has sent the User a Song of the Album.
-The attached Song has its own buttons, so the User can play it from the message.
+\section{Player and Playback Queue}\label{sec:queue_player}
+Figure~\ref{fig:queue} shows the Playback Queue, which the User opens from the player bar.
+The next Song always comes from the Playback Queue first.
+When the Playback Queue is empty, Playback continues with the next Song of the Collection that the User is playing.
+The Server keeps one Playback Queue for each User, so all open tabs of the User show the same one.
 
 \begin{figure}[htbp]
     \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    \includegraphics[width=0.9\textwidth]{diagrams/design/chat_window}
-    \caption{A Chat message with an attached Song}
-    \label{fig:chat_attachment}
+    \includegraphics[width=0.9\textwidth]{diagrams/design/queue_window}
+    \caption{The Playback Queue next to the Song that is playing}
+    \label{fig:queue}
 \end{figure}
 
-Posts, Comments, and Chat messages have the same fields,
-so they are stored in one table of Publications, which is again single table inheritance.
-Each Publication has an author, a text, the object that it is written for, and optionally a parent and an Attachment.
-A Post is written for a Feed, a Comment for a Collection or a Song, and a Chat message for a Chat.
-This object therefore also gives the type of the Publication,
-so unlike the table of Collections, this table needs no field for the type.
-A Reply is a Publication whose parent is a Post or a Comment~(functional requirement~\ref{fr:replies}).
-Because all types share one table, the parent and the Attachment are defined once for all of them, and a Reply Notification can point to any Publication.
+The Frontend plays the audio with Shaka Player in its default settings and has no loading code of its own,
+so the audio loads as described in \hyperref[sec:audio_delivery]{Audio Delivery}.
+With these settings, the forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
 
-However, as with Collections, the types differ in their rules.
-A User writes Posts only on their own Feed~(functional requirement~\ref{fr:posts}),
-Comments only on public Collections and on the Songs of public Albums~(functional requirement~\ref{fr:comments}),
-and Chat messages only in the Chats of which the User is a member~(functional requirement~\ref{fr:chats}).
-A Chat is only between Friends, which the Server checks when it creates a Chat and when it adds members to a group Chat.
-The types of Publications differ in many more rules than the types of Collections.
-Shared endpoints would therefore need a check of the type in almost every place, and each of these checks could be missed.
-Hence each type of Publication has its own endpoints in the HTTP API\@.
-The endpoint of the global Feed filters the Posts by the relation of their author to the User:
-Friends, followed Users, or the User~(functional requirement~\ref{fr:feed_filter}).
-Figure~\ref{fig:feed} shows the Posts of Friends, where the User has replied to a Post and attached an Album.
-
-\begin{figure}[htbp]
-    \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    \includegraphics[width=0.9\textwidth]{diagrams/design/feed_window}
-    \caption{The global Feed with the Posts of Friends}
-    \label{fig:feed}
-\end{figure}
-
-Each type of object that Publications are written for (a Feed, a Collection, a Song, or a Chat)
-has its own \emph{access policy} with its rules.
-For example, the access policy of Chats lets the Friend write the message, because the Friend is a member of the Chat.
-The endpoints and the check of a new Reply both use these policies.
-A separate copy of the rules for Replies could disagree with the endpoints,
-and a User could then reply in a thread that this User cannot read.
-
-An Attachment can point to a Song, a Collection, or a User~(functional requirement~\ref{fr:attachments}).
-The Server accepts only public Collections and Songs in them,
-because every reader of the Publication sees the attached object,
-and other Users must not see a private Playlist or a draft Album.
-A Chat also lists all Attachments that were shared in it~(functional requirement~\ref{fr:chat_attachments}).
-
-The Attachment is stored as the type and the ID of the attached object, which is known as a \emph{polymorphic association}~\parencite[ch.~7]{karwin_sql_antipatterns}.
-One pair of columns therefore serves all three types, whereas foreign keys would need one column for each type.
-However, the ID can point into three tables, so it is not a foreign key,
-and the Database cannot check that the attached object exists.
-When the attached object is deleted, the Publication keeps the ID of the deleted object, and the HTTP API returns the Publication without an Attachment.
-
-Figure~\ref{fig:domain_social} shows one Notification entity, which is about a Reply, a Chat message, or a new Follower~(functional requirement~\ref{fr:notifications}).
-Unlike Publications, Notifications are split into one table for each type, which is known as \emph{concrete table inheritance}~\parencite[293]{fowler_peaa}.
-Their fields barely overlap.
-A Reply Notification points to two Publications, a Follower Notification to two Users,
-and a Chat message Notification to a Chat and a message.
-A shared table would therefore hold mostly empty columns,
-and the Database could not require the fields that each type needs.
-
-Friend Activity, in the right column of Figure~\ref{fig:ui_home}, shows the Song that each Friend is playing now~(functional requirement~\ref{fr:friend_activity}).
-The Server keeps the current Playback of every User in the Database,
-so Friend Activity only reads it for each Friend and leaves out the Friends who are not playing anything.
-
-
-\section{Search}\label{sec:search}
-Search is used to find Songs, Albums, Playlists, Users, and Artists~(functional requirement~\ref{fr:search}).
-Like Attachments, it shows only public, published Collections and the Songs in them.
-Hence one search window serves both the search in the header and the dialog in which a User picks an Attachment.
-Figure~\ref{fig:search_window} shows the search window, where the results are grouped by their type.
-
-\begin{figure}[htbp]
-    \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    % A crop of the header button and the search window, which keeps its real limit of 500 px.
-    \includegraphics[width=0.35\textwidth]{diagrams/design/search_window}
-    \caption{The search window}
-    \label{fig:search_window}
-\end{figure}
-
-While the User types, the Frontend sends one request after a short pause,
-and it keeps the old results on the screen until the new ones arrive.
-This way, the results update while the User types~(non-functional requirement~\ref{nfr:search}),
-without a request for every key press and without an empty list between two responses.
-The Server scores how similar the names of Songs, Collections, and Users are to the query~(\hyperref[sec:data_storage]{Data Storage} in \chapterref{ch:planning}).
-The score is the \emph{word similarity}, which compares the query with the part of the name that matches it best, not with the whole name~\parencite{pg_trgm}.
-Until the User finishes typing, the query is often only the start of a word.
-For example, the query ``lov'' matches the start of the Song ``Love Me Tender''.
-Compared with the whole name, it would not find this Song,
-because most of the name, such as ``Tender'', is not in the query.
-However, every name that contains the query gets the same score,
-for example the Song ``Love'' and a long title that starts with this word.
-Hence the Server also sorts these names by the similarity of the query to the whole name, so the names closest to the query come first.
-
-
-\section{Live Updates}\label{sec:live_updates}
-This section describes how changes on the Server reach the Frontend~(\hyperref[sec:server_client_communication]{Updates in Open Tabs} in \chapterref{ch:planning},
-non-functional requirement~\ref{nfr:live_updates}).
-
-Figure~\ref{fig:live_update} follows the Chat message of the running example.
-The message goes over HTTP (steps 5 and 9), and the connection only signals that it has arrived (step 7).
-The typing indicator goes only over the connection (steps 3 and 4).
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.85\textwidth]{diagrams/behavior/chat_lifecycle}
-    \caption[A Chat message and a typing indicator]{A Chat message and a typing indicator. Redis passes every event from the Server to the connections. All paths start with \protect\path{/api/v1}.}
-    \label{fig:live_update}
-\end{figure}
-
-The Server has to know which connections should get an event.
-To reach the right connections, the Server keeps \emph{groups} of connections in Redis and sends each event to a group.
-Every connection joins the group of its User, which holds the connections of all tabs of this User.
-This group gets the events about the Notifications, the profile, the library, the Chats, the Playback Queue, the Playback, and the uploads of the User.
-A \emph{topic} is a group of connections that are subscribed to the events of one object, for example the new Comments of a Song.
-Comments need topics because they have many readers.
-For example, every User can read the Comments of a public Album,
-so without a topic, the Server would send every new Comment to the group of every User.
-A Chat has few readers, but its typing indicator is needed only in the tabs that have the Chat open, so a Chat also has a topic.
-The Frontend subscribes to the topic of an object when the User opens this object (steps 1 and 2).
-The Server accepts the subscription only if the access policy of this object~(\hyperref[sec:communication]{Communication}) lets the User read its Publications.
-
-The Frontend keeps the responses of the HTTP API in one cache with TanStack Query~\parencite{tanstack},
-and every component reads its data from this cache.
-Hence when an event marks some data as out of date~(\hyperref[sec:server_client_communication]{Updates in Open Tabs} in \chapterref{ch:planning}),
-the Frontend loads this data again only once, and every component that shows it changes.
-For example, after a like~(functional requirement~\ref{fr:likes}), every tab of the User gets an event and loads the list of liked Songs again.
-The like button of this Song then changes in every place where the Song is shown.
-
-The Frontend also handles a dropped connection: it opens the connection again with exponential backoff and jitter.
-An action that the Frontend tries to send while the connection is down is dropped, because after the reconnection it could be out of date.
-For example, a pause that the User clicked minutes ago would pause a Song that started after the click.
-Hence the Frontend shows the message ``Connection lost. Reconnecting\ldots'' when the connection has been down for 1\,s,
-so the User knows why a pause or a seek does nothing.
-A new connection belongs to no topic, so after the reconnection the Frontend subscribes to its topics again.
-Events that were sent while the connection was down are lost, so the Frontend also loads the data on the screen again.
-
-
-\section{Album Upload}\label{sec:album_upload}
-Songs enter the application only through the upload of an Album~(functional requirement~\ref{fr:upload}).
-The application assumes that Artists upload only music they hold the rights to,
-and it does not check this~(\hyperref[app:wont_have]{Reasons for the Won't Have Features}).
-Figure~\ref{fig:upload_page} shows the upload view, where each Song of the Album has its own status.
-These statuses show the Artist which Songs failed and have to be uploaded again.
-Publishing is possible only when all Songs of the Album are ready, so the statuses also show when the Album can be published.
-
-\begin{figure}[htbp]
-    \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    % A separate draft Album with the first three Songs of the Album of the running example. The statuses were set in
-    % the database, because the development setup runs the Celery tasks inside the request.
-    \includegraphics[width=0.9\textwidth]{diagrams/design/upload_window}
-    \caption{The upload view with the status of each Song}
-    \label{fig:upload_page}
-\end{figure}
-The Frontend creates the Album as a draft and then uploads its Songs.
-Each Song is uploaded in its own request and prepared in its own task, so a Song that fails does not stop the others.
-Figure~\ref{fig:album_upload} shows the upload of one Song,
-and the \hyperref[app:audio_details]{Audio Processing Pipeline Details} appendix gives the limits on the uploaded files and the encoded versions.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{diagrams/behavior/audio_upload}
-    \caption[The upload of one Song]{The upload of one Song. All paths start with \protect\path{/api/v1}.}
-    \label{fig:album_upload}
-\end{figure}
-
-The Server saves the uploaded file (step 2) and validates it inside the upload request (step 3).
-A file that fails the validation is rejected with the reason,
-so the Artist does not have to wait for the queue to learn that the file is wrong.
-
-After the file is accepted, the Server creates the Song with the status queued and puts the encoding task into the queue (steps 4 and 5).
-Before a Song can play, it has to be encoded in several versions and split into segments~(\hyperref[sec:audio_delivery]{Audio Delivery}),
-and for a long file, this can take minutes.
-Hence the Server responds (step 6) before any audio is encoded,
-and the Worker prepares the Song in the background~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
-The Frontend also gives each upload request an \emph{operation ID}\@.
-If a request reaches the Server but its response is lost, the Artist sends it again with the same ID,
-and the Server returns the existing Song instead of creating it twice.
-
-The Worker prepares the Song in these steps (steps 7 to 10):
-\begin{enumerate}
-    \item It marks the Song as processing.
-    \item It uses FFmpeg to encode several AAC versions with different bitrates and a FLAC version.
-    For a lossy upload, FLAC and the versions with a higher bitrate than the upload are skipped,
-    because they would be larger without sounding better.
-    \item It measures the loudness of the whole Song with FFmpeg and stores this value on the Song.
-    The audio itself is not changed.
-    \item It uses Shaka Packager to split the versions into segments of 3\,s and to write an MPEG-DASH manifest and an HLS manifest.
-    The segments are packaged in a format that both MPEG-DASH and HLS support~\parencite{cmaf}, so both manifests list the same segments.
-    \item On success, the Worker marks the Song as ready and stores the paths of the manifests.
-    On failure, it deletes the output of the finished steps and marks the Song as failed.
-    In both cases, it deletes the uploaded file.
-\end{enumerate}
-Because both manifests list the same segments, each codec has to play through MSE in desktop browsers
-and through HLS on iPhones~(non-functional requirement~\ref{nfr:mobile}, \hyperref[sec:audio_delivery]{Audio Delivery} in \chapterref{ch:planning}).
-AAC and FLAC play in both~\parencite{chrome62_flac_mse,firefox51_flac_mse,webkit_flac_mp4_mse,shaka_safari_flac,apple_hls_specs_flac_container},
-and they cover lossy and lossless audio~(non-functional requirement~\ref{nfr:lossless}).
-
-The status of each Song is a field in the Database: queued, processing, ready, or failed.
-After every change of the status, the Worker sends an event to the tabs of the Artist (step 11),
-and the upload view loads the Songs of the Album again (step 12).
-The view also loads them every 5\,s while a Song is queued or processing, in case an event is lost.
-A failed Song shows the reason for the failure in the upload view, together with a button that deletes the Song and uploads the same file again.
-When all Songs are ready, the Artist publishes the Album (step 13).
-The Server rejects this request while a Song of the Album is not ready.
-
-The Worker also runs a cleanup task every hour.
-It marks a Song as failed when the Song has been processing for longer than any conversion may run,
-or when it has waited in the queue for a day.
-Otherwise, the Artist could wait for a Song that never becomes ready.
-The task also deletes leftover files and the draft Albums that are older than one day,
-so an Artist has one day to publish a new Album.
+The application also lets the User turn loudness normalization on or off.
+The Worker measures the percieved loudness of the Song once, when it processes the uploaded Song~(\hyperref[app:audio_loudness]{Loudness Measurement}).
+The Frontend passes all audio through the Web Audio API~\parencite{web_audio_api}, which lets it manipulate the loudness of each concrete song
+in order to make them feel the same. The volume changes only in the browser, the files themselves stay intact, hence
+the same audio files serve Users with normalization on and off.
+Safari does not pass the audio of a stream to the Web Audio API~\parencite{webkit_mse_webaudio,webkit_hls_webaudio},
+so Safari does not support normalization.
 
 
 \section{Playback on Several Playback Devices}\label{sec:playback}
 Only the Active Playback Device of the User plays the audio.
-The passive Playback Devices show the same Song and follow the position of the active one~(non-functional requirement~\ref{nfr:device_sync}).
-In the Devices list of the player bar, the User chooses which Playback Device plays the audio~(functional requirement~\ref{fr:device_choice}).
-Figure~\ref{fig:devices_list} shows this list with each Playback Device of the User, where the active one is in bold.
+The passive Playback Devices show the same Song and follow the position of the active one but do not load or play any audio.
+The User chooses which Playback Device plays the audio in the Devices list of the player bar~(Figure~\ref{fig:devices_list}).
 
 \begin{figure}[htbp]
     \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    % A crop of the Devices list. The second tab has a Windows user agent, to match the two computers of the running example.
     \includegraphics[width=0.4\textwidth]{diagrams/design/devices_list}
     \caption{The Devices list in the player bar}
     \label{fig:devices_list}
 \end{figure}
-A command such as pause or seek~(functional requirement~\ref{fr:playback_control}) can come from any Playback Device,
-while only the active one has the audio.
-The Active Playback Device applies the commands of its own player bar and reports the result to the Server.
-The Server stores the last report in the Database and sends it as a \emph{snapshot} to every Playback Device of the User.
-A command from a passive Playback Device goes to the Server,
-which passes it on to the Active Playback Device and does not store it.
-Hence one Playback Device applies all commands in the order they arrive,
-so two tabs that seek at almost the same time cannot end at different positions.
 
-While a Song plays, only the Active Playback Device changes the stored Playback, because only it knows the position of the audio.
-A change of the Song, for example to the next one, goes over the HTTP API, and the Server changes the stored Playback itself.
+A Playback Device becomes active when the User picks it in the Devices list,
+or when no Playback Device is active and the User presses play or seeks on it.
+The Server never chooses one, because it cannot know which tab the User is using,
+and browsers allow audio to play only after the User has clicked or pressed a key on the page~\parencite{mdn_autoplay,chrome_autoplay}.
+Playback pauses when the active tab closes or when the User makes another Playback Device active,
+so that the next Playback Device does not start playing on its own.
+
+Synchronization between the Active Playback Device and the passive Playback Devices happens through the reports of the Active Playback Device.
+After each change, such as a play, a pause, or a seek, it reports to the Server whether the Song plays and its position.
+The Server writes the report into the stored Playback of the User in the Database.
+Then it sends the whole stored Playback, together with which Playback Device is active, to every Playback Device as a \emph{snapshot}.
+Between reports, passive Playback Devices update the play time slider by themselves: they add position in the last report and the elapsed time since that report.
+This estimate lessens the load, because the Server stores and sends fewer reports than it would if the Active Playback Device reported its position continuously~\parencite{cast_media,mpris_player}.
+
+The time of the report comes from the clock of the Server, which can differ from the clock of the tab.
+Every snapshot therefore also contains the Server's current time, which lets the tab estimate the difference between the two clocks.
+The estimate ignores how long the snapshot takes to arrive, so it lags by that amount.
+
+A pause, a resume, or a seek on a passive Playback Device goes through the Server to the Active Playback Device,
+which applies it and reports the result.
+The Server replaces the stored Playback only after the report from the Active Playback Device.
+This is done because the change on the Active Playback Device can fail, and then the actual audio does not change.
+Until the report arrives, the stored Playback and the other passive Playback Devices keep the old state,
+while the tab where the User clicked already shows the change.
 
 Figure~\ref{fig:playback_sync} shows the running example: the User listens in the first tab and pauses in the second tab.
 The pause is stored only after the first tab has paused the audio and reported it (steps 9 to 11).
@@ -356,98 +191,114 @@ The pause is stored only after the first tab has paused the audio and reported i
     \label{fig:playback_sync}
 \end{figure}
 
-As a result, a command from a passive Playback Device needs a round trip:
-to the Server, to the Active Playback Device, and back as a report and a snapshot (steps 6 to 12).
-To hide this delay, the second tab shows the pause (step 5) and keeps showing it until a snapshot confirms it.
-Without this, a snapshot of a report that the first tab sent before it paused could switch the button in the second tab back to playing for a moment.
+A change of Song and a change of the volume take other paths than a pause, a resume, or a seek.
+A change of Song goes over the HTTP API, because it also changes the Playback Queue, which the Server keeps for the User.
+The Server therefore applies and stores the change itself.
+The volume belongs to a Playback Device, not to Playback, so the Server keeps it with the Playback Device and sends it with the Devices list.
 
-A passive Playback Device has no audio, so it estimates the position for its slider from the last report and the time since this report.
-The time of the report comes from the clock of the Server, which can differ from the clock of the tab.
-Every snapshot therefore also contains the current time of the Server, from which the tab computes the difference between the two clocks.
-The estimate ignores the time that the snapshot took to arrive, so it lags behind by this time.
-Every report corrects the estimate.
-The Active Playback Device reports on every play, pause, and seek, and also every 10\,s while it plays.
-The regular reports are needed because the audio can fall behind the clock, for example when the browser lags or the tab sleeps in the background.
-
-The Server never makes a Playback Device active on its own.
-It cannot know which tab the User is using,
-and browsers start audio only after the User has clicked or pressed a key on the page~\parencite{mdn_autoplay,chrome_autoplay}.
-Hence the User chooses the Active Playback Device in the Devices list.
-When no Playback Device is active, the one that sends a command becomes active, and the click that sent the command allows the audio.
-When the Active Playback Device loses its connection, the Server removes it from the Devices list and pauses Playback,
-because no tab plays the audio anymore.
-A switch to another Playback Device also pauses Playback, because the new Active Playback Device may not have received a click on its page yet.
-If the User then presses play in another tab and the browser blocks the audio of the new Active Playback Device,
-the Frontend plays it muted, which browsers always allow, and shows an Unmute button.
-
-Messages can arrive late, so the Server drops a report from a Playback Device that is no longer active.
-Moreover, every change of the Song starts a new \emph{play item} with its own ID,
-and the Server drops a report or a seek for an old play item.
-The ID of the Song would not be enough, because the same Song can play twice in a row,
-and a late report from the first time would move the position of the second.
+Since the Server stores the Playback of every User, Friend Activity in the right column of Figure~\ref{fig:ui_home} reads it for each Friend
+and shows the Song that the Friend is playing.
 
 
-\section{Player and Playback Queue}\label{sec:queue_player}
-Figure~\ref{fig:queue} shows the Playback Queue, which the User opens from the player bar, next to the Song that is playing.
+\section{Communication}\label{sec:communication}
+Figure~\ref{fig:chat_attachment} shows the Chat in which the Friend from the running example has sent the User a Song.
+The attached Song has its own buttons, so the User can play it from the message.
 
 \begin{figure}[htbp]
     \centering
-    % Screenshot from make screenshots (text/screenshots/run.sh): a local instance with invented data, not musikk.stream.
-    \includegraphics[width=0.9\textwidth]{diagrams/design/queue_window}
-    \caption{The Playback Queue next to the Song that is playing}
-    \label{fig:queue}
+    \includegraphics[width=0.9\textwidth]{diagrams/design/chat_window}
+    \caption{A Chat message with an attached Song}
+    \label{fig:chat_attachment}
 \end{figure}
 
-The Frontend loads the audio with Shaka Player as \hyperref[sec:audio_delivery]{Audio Delivery} in \chapterref{ch:planning} describes,
-so Playback starts before the whole Song is loaded and adapts to the speed of the connection~(non-functional requirements~\ref{nfr:playback_start} and~\ref{nfr:adaptive}).
-With the default settings of Shaka Player, the Frontend loads only a few seconds of audio ahead of the position~\parencite{shaka_streaming_config}~(non-functional requirement~\ref{nfr:load_ahead}).
+A Chat message is one type of Publication, like a Post or a Comment~(Figure~\ref{fig:domain_social}).
+A Publication can have an Attachment that points to a Song, a Collection, or a User.
+The Server accepts only public, published Collections and the Songs as Attachments,
+because every reader of the Publication sees the attached object,
+and other Users must not see a private Playlist or a draft Album.
 
-The application also lets the User turn loudness normalization on or off~(functional requirement~\ref{fr:loudness}).
-The setting is saved in the account of the User, so it is the same on every Playback Device.
-Its measure, the integrated loudness, needs the whole Song~\parencite[4]{ebu_r128},
-while the browser loads only a few seconds ahead.
-Hence the Worker measures it once, after the upload (step 3 of the list in \hyperref[sec:album_upload]{Album Upload}), and the browser applies it.
-The audio files stay unchanged, so the same files also serve Users who turn normalization off.
+Like the Collections, all Publications share one table, but without a field for the type.
+Instead, the type follows from the related object they belong to: a Feed, a Collection, a Song, or a Chat.
+Each type of object also has its own \emph{access policy}, which decides who can read the Publications and who can start a thread.
+For example, only the members of a Chat can read its messages, and only the owner of a Feed can start a thread in it.
 
-The Frontend changes the volume of the audio in the browser through the Web Audio API~\parencite{web_audio_api}.
-When normalization is on, it uses the stored loudness of each Song to bring the Song to one target loudness~(\hyperref[app:audio_loudness]{Audio Processing Pipeline Details}).
-It also fades the sound in and out around play, pause, and seek, because a sudden cut makes an audible click.
-Safari does not pass the audio of a stream to the Web Audio API~\parencite{webkit_mse_webaudio,webkit_hls_webaudio},
-so Safari has no normalization and no fades.
+Figure~\ref{fig:feed} shows the Posts of Friends in the Feed tab.
 
-The Playback Queue holds the Songs and Collections that the User adds to play next,
-and the User can remove them or clear the Playback Queue~(functional requirement~\ref{fr:queue}).
-It is stored in the Database, and each item has a numeric position.
-One ordinary query reads the Playback Queue in the order of these positions.
-A new item at the end gets a position after the last one.
-When the User goes back to the previous Song, the current Song returns to the front with a position before the first one.
-Hence adding an item writes one row and never moves the other items.
-In a linked list, each item would point to the next one,
-and SQL could read the list in order only with a recursive query or with one query for each item~\parencite{pg_with_queries}.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{diagrams/design/feed_window}
+    \caption{The global Feed with the Posts of Friends}
+    \label{fig:feed}
+\end{figure}
+
+The global Feed is able to show random Posts created in the application or to filter the Posts by the relation of their author to the User:
+Friends, followed Users, or the User themselves.
+
+A Reply, a Chat message, and a new Follower create a Notification.
+Figure~\ref{fig:notifications} shows one Notification of each type.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.35\textwidth]{diagrams/design/notifications_window}
+    \caption{The Notifications of the User}
+    \label{fig:notifications}
+\end{figure}
+
+\section{Live Updates}\label{sec:live_updates}
+The Server keeps the WebSocket connections in groups in Redis, so it can send each event only to the tabs that need it~(\hyperref[sec:server_client_communication]{Updates in Open Tabs} in \chapterref{ch:planning}).
+The group of a User contains the WebSocket connections of all tabs of this User and receives events such as a new Notification.
+The group of an object (for example, a Chat) called a \emph{topic}, contains the WebSocket connections of the tabs where this object is open
+and receives events such as a new Comment or a typing indicator.
+
+A tab joins the group of its User when its WebSocket connection opens.
+In contrast, it subscribes to the topic of an object when the User opens this object.
+
+Figure~\ref{fig:live_update} follows the Chat message of the running example.
+The message itself goes over HTTP (steps 5 and 9), while the WebSocket connection only signals that it has arrived (step 7) and passes on the typing indicator (steps 3 and 4).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{diagrams/behavior/chat_lifecycle}
+    \caption[Chat message and typing indicator lifecycle]{Chat message and typing indicator lifecycle. Redis passes every event from the Server to the WebSocket connections.}
+    \label{fig:live_update}
+\end{figure}
+
+When the WebSocket connection drops, the Frontend reconnects and subscribes to its topics again.
+The Server does not replay the events sent in between, so the Frontend also reloads the data that it shows.
+
+
+\section{Search}\label{sec:search}
+Search is used to find Songs, Albums, Playlists, Users, and Artists.
+Figure~\ref{fig:search_window} shows the search window, where the results are grouped by their type.
+Like Attachments, search shows only public, published Collections and the Songs in them.
+Hence one search window serves both the search in the header and the dialog in which a User picks an Attachment.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.35\textwidth]{diagrams/design/search_window}
+    \caption{The search window}
+    \label{fig:search_window}
+\end{figure}
+
+The Frontend uses debounced requests to send partial search strings to the backend and keeps the old results on the screen until the new ones arrive.
+This way, results update while the User types,
+without a request for every key press or an empty list between responses.
+The Server ranks the results by the trigram similarity of their names or titles to the query~\parencite{pg_trgm},
+so a query with a small typo still finds the result~(\hyperref[sec:backend]{Backend and Database} in \chapterref{ch:planning}).
 
 
 \section{Security}\label{sec:security}
-\hyperref[sec:authentication]{Authentication} in \chapterref{ch:planning} covers the session, the CSRF token,
-and the check of the origin of each connection.
-The accounts, the login, and the email confirmation come from django-allauth~\parencite{django_allauth}
-and dj-rest-auth~\parencite{dj_rest_auth}.
-Code for accounts is easy to get wrong~\parencite{dont_write_your_own_auth},
-and a mistake in it would let other people into the accounts of Users.
-The application only adds to the sign-up the choice of whether the new account belongs to a User or to an Artist~(functional requirement~\ref{fr:sign_up}).
+Most of the authentication features come from external libraries, since it is easy to get wrong~\parencite{dont_write_your_own_auth}.
+The accounts, the login, and the email confirmation come from the django-allauth~\parencite{django_allauth} and dj-rest-auth~\parencite{dj_rest_auth} packages.
+The application adds to the sign-up the choice between a User and an Artist.
 The application also has these protections:
 \begin{itemize}
-    \item The Proxy encrypts all traffic with Transport Layer Security~(TLS) and redirects plain HTTP to HTTPS~(non-functional requirement~\ref{nfr:encryption}).
+    \item The Proxy encrypts all traffic with TLS and redirects plain HTTP to HTTPS.
     \item The Frontend puts all text on the page through React, which escapes it~\parencite{react_legacy_jsx,owasp_react}, and no part of the Frontend inserts raw HTML\@.
-    A Chat message or a Post that contains HTML is therefore shown as plain text and does not run as a script~(non-functional requirement~\ref{nfr:xss_csrf}).
-    \item Before the Proxy serves an audio file or an image, it asks the Server whether the request comes from a logged-in User~(non-functional requirement~\ref{nfr:users_only}).
-    \item The endpoint that edits the User Profile~(functional requirement~\ref{fr:profile}) writes only the profile fields, so a request cannot change the role or the email address.
-    The email address of a User is sent only to this User.
-    \item The lists of Followers, followed Users, and Friends are visible only to the User and to the Friends of the User~(functional requirement~\ref{fr:follow}).
-    \item The application ignores letter case when it compares email addresses,
-    because the case of an address should not be relied on~\parencite{rfc5321}.
-    Hence one address cannot be used for two accounts.
-    \item A new User has to confirm the email address before the first login.
-    This is a setting of the Server, which is turned on in production~(\hyperref[app:deployment]{Deployment}).
+    Together with the CSRF token~(\hyperref[sec:authentication]{Authentication} in \chapterref{ch:planning}), this meets non-functional requirement~\ref{nfr:xss_csrf}.
+    \item Before the Proxy serves an audio file or an image, it asks the Server whether the request comes from a logged-in User.
     \item The HTTP API limits how many requests it accepts in a minute from one IP address and from one User,
     so a script cannot try many passwords in a short time.
+    \item The Server accepts a WebSocket handshake only from the domain of the application~\parencite{owasp_websocket}.
+    The browser sends the session cookie with a handshake that any site starts, and the CSRF token does not cover the handshake.
 \end{itemize}

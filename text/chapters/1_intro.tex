@@ -1,50 +1,45 @@
 \chapter{Introduction}\label{ch:intro}
 
 Streaming services are now the most common way to listen to music~\parencite{music_stats_2024}.
-Many users also want to use them to communicate with each other and to discuss the content of these services.
+Many users also want to use streaming services to communicate with one another and discuss the music they listen to.
 For example, Spotify added chats in August 2025, after its users asked for a place inside the
 app to share songs~\parencite{spotify_chat}.
 In the survey conducted for this thesis~(\chapterref{ch:platforms}), most of the respondents
 said that they would use extra social features on a streaming service,
 such as direct messages or discussions of songs and playlists.
-However, the review in \chapterref{ch:platforms} found that no streaming
-services that are available outside China offer the three main communication features of
-social network sites together: chats, posts, and comments~\parencite{social_network_sites}.
-% TODO: the sources say "all or a portion" of these services, so write "largely blocked" as in chapter 2.
-The largest Chinese services do combine them, but they are blocked outside China~\parencite{tme_20f_2025,cloud_village_prospectus,qq_music_terms,kugou_terms}.
+However, no reviewed streaming service available outside China\footnote{The largest Chinese services do combine them,
+but they are largely blocked outside China~\parencite{tme_20f_2025,cloud_village_prospectus,qq_music_terms,kugou_terms}.} 
+offers the three main features of social network sites~\parencite{social_network_sites}: chats, posts, and comments.
 
 The goal of this thesis is to design and implement a web application
 that combines the standard features of an audio streaming service with communication features.
 
-% TODO: say how the examiners get the sign-up password or a prepared account.
-% TODO: confirm which version is deployed, because the thesis describes develop and main is 87 commits behind it.
 A demo instance of the application is available at
 \url{https://musikk.stream}.\footnote{The source code is available at
 \url{https://github.com/ddrddrr/musikk/}.}
 
-To reach the goal, the thesis takes the following steps, one per chapter:
+The thesis is split into those parts:
 
 \begin{itemize}
     \item \chapterref{ch:platforms}
     Analyzes the problem with a survey on how people listen to music and talk about it.
-    Then reviews communication features of existing music services.
+    It then reviews the communication features of existing music services.
 
     \item \chapterref{ch:specification}
     Chooses the features of the application and specifies the problem domain
-    with use case diagrams and functional and non-functional requirements.
+    with use case diagrams and functional/non-functional requirements.
 
     \item \chapterref{ch:planning}
-    Analyzes the tools available for the implementation, compares the
-    alternatives for each decision, and designs the architecture.
+    Designs the architecture, analyzes the tools available for the implementation and compares the
+    alternatives for each decision.
 
     \item \chapterref{ch:implementation}
-    % TODO: chapter 6 only points to the Deployment appendix, so this line can drop "and the deployment".
-    Describes the implementation and the deployment of the application.
+    Describes the implementation of the application and how its main features work.
 
     \item \chapterref{ch:user_testing_improvements}
-    Describes how the application was tested and lists known gaps and 
-    possible future improvements.
+    Describes how the application was tested and lists known gaps and possible future improvements.
 
     \item \chapterref{ch:conclusion}
     Evaluates whether the goal was met.
+    It also summarizes the main contribution of the thesis and its limitations.
 \end{itemize}

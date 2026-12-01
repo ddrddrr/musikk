@@ -2,6 +2,7 @@
 //   IDS_FILE      the IDs that seed.py wrote
 //   SHOTS_OUT     the folder for the PNG files
 //   FRIENDS_CMD   the command that marks the Friends as playing again
+//   NOTIFICATIONS_CMD   the command that writes the Notifications of the User
 //   BASE_URL      the address of the Frontend
 // usage: node shots.js [name ...]   (no names takes all of them)
 const { chromium } = require("playwright");
@@ -184,6 +185,25 @@ const SHOTS = {
         await shot(page, "devices_list", { clip: await clipOf([menu, button], 16) });
         await first.close();
         await second.close();
+    },
+
+    // the open Notifications under the header button, with a Reply, a Chat message, and a new Follower
+    async notifications_window(browser) {
+        // the Notifications are written only now, so the shots before this one show no unread count
+        execSync(process.env.NOTIFICATIONS_CMD, { stdio: "ignore" });
+        const ctx = await newContext(browser, { width: 1280, height: 800 });
+        const page = await login(ctx, IDS.user);
+        const button = page.locator('button[aria-label="Notifications"]');
+        await button.click();
+        const pop = page.locator('[data-slot="popover-content"]').first();
+        await pop.getByText("New Follower: nightowl").waitFor();
+        // the list scrolls after 384 px, which cuts the third card in half, so the shot lifts that limit
+        await pop.locator(".max-h-96").evaluate((el) => (el.style.maxHeight = "none"));
+        await page.waitForTimeout(800);
+        await page.mouse.move(1270, 790);
+        await page.waitForTimeout(600);
+        await shot(page, "notifications_window", { clip: await clipOf([pop, button], 8) });
+        await ctx.close();
     },
 };
 

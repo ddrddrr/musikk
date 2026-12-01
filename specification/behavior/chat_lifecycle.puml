@@ -22,7 +22,7 @@ tab_a -> server : typing chat.<chat>
 server -> tab_b : chat.typing
 
 tab_a -> server : POST /users/<friend>/chats/<chat>/messages
-server -> db : save the message and\na Notification for the User
+server -> db : save message and\ncreate Notification for User
 server -> tab_b : chat.messages.changed,\nnotifications.changed
 server --> tab_a : 201 Created
 

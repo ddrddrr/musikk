@@ -19,15 +19,11 @@ package "Playback" {
 
   usecase "Turn loudness\nnormalization on or off" as UC_LOUDNESS
   usecase "Switch Active Playback Device" as UC_SWITCH_DEV
-  usecase "Adjust Device volume" as UC_VOLUME
+  usecase "Adjust Playback Device volume" as UC_VOLUME
 
   note bottom of UC_PLAY_SONG
     Also from Friend Activity,
     Attachments, and Search.
-  end note
-  note bottom of UC_SWITCH_DEV
-    Only the active one plays audio.
-    Each browser tab is also a Playback Device.
   end note
 }
 

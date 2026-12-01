@@ -10,14 +10,14 @@ actor User as user
 
 package "Social" {
   usecase "Follow or unfollow User" as UC_FOLLOW
-  usecase "View connections\n(Friends / Followed / Followers)" as UC_VIEW_CONN
-  usecase "View User Profile\n(posts, public Playlists, Albums)" as UC_PROFILE
+  usecase "View Friends, followed Users,\nand Followers" as UC_VIEW_FOLLOWS
+  usecase "View User Profile\n(Posts, public Playlists, Albums)" as UC_PROFILE
   usecase "View Friend Activity" as UC_FRIEND_ACT
-  usecase "Browse new Collections\n(newest, added by Friends\nor followed Users)" as UC_NEW_COLL
+  usecase "Browse new Collections\n(newest, created or liked by\nFriends or followed Users)" as UC_NEW_COLL
 }
 
 user -- UC_FOLLOW
-user -- UC_VIEW_CONN
+user -- UC_VIEW_FOLLOWS
 user -- UC_PROFILE
 user -- UC_FRIEND_ACT
 user -- UC_NEW_COLL
