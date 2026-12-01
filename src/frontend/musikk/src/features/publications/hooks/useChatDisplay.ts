@@ -1,7 +1,8 @@
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
 import { Chat } from "@/features/publications/types.ts";
 
-export function useChatImage(chat: Chat) {
+// a direct Chat has no title or image, we render the other person's initials and name instead
+export function useChatDisplay(chat: Chat) {
     const currentUserUUID = useUserUUID();
 
     const otherMember = chat.is_direct
@@ -9,7 +10,8 @@ export function useChatImage(chat: Chat) {
         : undefined;
 
     return {
-        chatImg: chat.is_direct ? otherMember?.avatar : chat.image,
-        chatImgAlt: chat.is_direct ? otherMember?.display_name : chat.title,
+        otherMember,
+        title: chat.is_direct ? (otherMember?.display_name ?? "") : chat.title,
+        image: chat.is_direct ? otherMember?.avatar : chat.image,
     };
 }

@@ -1,5 +1,5 @@
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
-import { useChatImage } from "@/features/publications/hooks/useChatImage.ts";
+import { useChatDisplay } from "@/features/publications/hooks/useChatDisplay.ts";
 import { Chat } from "@/features/publications/types.ts";
 import { OverflowTooltip } from "@/features/ui/tooltip.tsx";
 import { UserAvatar } from "@/features/user/components/UserAvatar.tsx";
@@ -13,7 +13,7 @@ interface ChatPreviewProps {
 
 export function ChatPreview({ chat }: ChatPreviewProps) {
     const userUUID = useUserUUID();
-    const { chatImg, chatImgAlt } = useChatImage(chat);
+    const { title, image } = useChatDisplay(chat);
 
     const lastMessageTime = chat.last_message ? formatDateTime(chat.last_message.date_added) : null;
 
@@ -26,11 +26,11 @@ export function ChatPreview({ chat }: ChatPreviewProps) {
             )}
         >
             <div className="flex items-start gap-3">
-                <UserAvatar src={chatImg} alt={chatImgAlt} size="sm" />
+                <UserAvatar src={image} alt={title} size="sm" />
                 <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                        <OverflowTooltip label={chat.title}>
-                            <h3 className="truncate text-sm font-bold">{chat.title}</h3>
+                        <OverflowTooltip label={title}>
+                            <h3 className="truncate text-sm font-bold">{title}</h3>
                         </OverflowTooltip>
                         {lastMessageTime && (
                             <span className="shrink-0 text-xs text-muted-foreground">

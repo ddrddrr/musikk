@@ -2048,11 +2048,7 @@ components:
           type: string
           format: uuid
           readOnly: true
-        chat_title:
-          type: string
-          readOnly: true
       required:
-      - chat_title
       - chat_uuid
       - date_added
       - date_modified

@@ -1086,7 +1086,6 @@ export interface components {
             readonly receiver: components["schemas"]["BaseUser"];
             /** Format: uuid */
             readonly chat_uuid: string;
-            readonly chat_title: string;
         };
         CollectionAttachment: {
             /**

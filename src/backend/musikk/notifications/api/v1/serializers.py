@@ -53,7 +53,6 @@ class ChatMessageNotificationSerializer(BaseNotificationSerializer):
     message = PublicationRetrieveSerializer(read_only=True)
     receiver = BaseUserSerializer(read_only=True)
     chat_uuid = serializers.UUIDField(source="chat.uuid", read_only=True)
-    chat_title = serializers.CharField(source="chat.title", read_only=True)
 
     class Meta(BaseNotificationSerializer.Meta):
         model = ChatMessageNotification
@@ -61,5 +60,4 @@ class ChatMessageNotificationSerializer(BaseNotificationSerializer):
             "message",
             "receiver",
             "chat_uuid",
-            "chat_title",
         ]
