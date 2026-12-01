@@ -1,6 +1,7 @@
 \chapter{Application Design}\label{ch:planning}
 
-This chapter describes the high-level architecture, user interface, and selects suitable technologies for implementation, 
+This chapter describes the high-level architecture and user interface. 
+It then selects suitable technologies for implementation, 
 which meet the requirements in \chapterref{ch:specification}.
 Since the thesis goal is a web application, it considers only approaches suitable for web applications.
 
@@ -10,10 +11,9 @@ the application is split between the browser and the server.
 
 One of the main requirements for a streaming application is that the Playback has to continue when the User opens another part of the application,
 for example when the view switches from an Album to a User Profile (non-functional requirement~\ref{nfr:continuous_playback}).
-Moreover, many parts of the interface show the Playback-related data, such as the play buttons of Songs or the position in the player~(non-functional requirement~\ref{nfr:device_sync}).
-Two approaches meet the requirements: a single-page application~(SPA) with client-side rendering~\parencite{spa},
+Two approaches meet this requirement: a single-page application~(SPA) with client-side rendering~\parencite{spa},
 and server-rendered HTML with extra code in the browser for Playback parts (e.g., with htmx~\parencite{htmx}).
-Both keep the page and its audio when the view changes, and both render the Playback state in the browser.
+Both keep the page and its audio when the view changes.
 
 The SPA was chosen because the author had already worked with server-side rendering and htmx and wanted to learn how an SPA is built.
 As the result, the application has two parts: the Frontend, which is responsible for creating and rendering UI components,
@@ -64,7 +64,7 @@ For each segment, it picks the version that the current speed of the connection 
         \addlinespace
         Progressive download & Yes & No$^a$ & No$^b$ & HTML audio element~\parencite{html_media} \\
         \addlinespace
-        Segmented HTTP streaming & Yes & Yes~\parencite{dash_survey} & Yes & A JavaScript player \\
+        Segmented HTTP streaming & Yes & Yes~\parencite{dash_survey} & Yes & JavaScript player \\
         \bottomrule
     \end{tabular}
 
@@ -94,12 +94,8 @@ According to requirements~\ref{nfr:device_sync} and~\ref{nfr:live_updates} in \c
 the server must be able to send new data to the browser soon after it changes.
 For example, the passive Playback Devices of a User have to follow the active one.
 Another example are new Chat messages and typing indicators, which have to appear in the open tabs of the other members of a Chat.
-In both examples, the browser also sends messages to the server, such as Playback commands, the reports of the Active Playback Device, and typing indicators.
-The server also has to know which tabs are open to keep the list of Playback Devices correct.
-Each tab keeps one WebSocket connection for the messages in both directions,
-because the protocol keeps the order of messages~\parencites{rfc6455}{rfc9293}
-and lets the server check that a tab is still open~\parencite{rfc6455}.
-Table~\ref{tab:server_push} compares the common methods by this delay and by their cost for the server.
+Table~\ref{tab:server_push} compares the common methods by their delay and by their cost for the server.
+The delay is the time from a change on the server until the browser has the new data.
 
 \begin{table}[htbp]
     \centering
@@ -124,14 +120,19 @@ Polling and long polling do not fit these updates because of their delay and cos
 Polling was still chosen for the Feed and Friend Activity because neither needs to update in real time.
 This avoids the need for the Backend to send a message for every new Post or every Song a Friend starts.
 
-SSE would also meet the requirements, since for the application it would have roughly the same delay and cost as WebSockets.
-However, the browser would send its messages as separate HTTP requests,
-so the Frontend would need its own counter to keep the messages in order, and its own heartbeat requests to show that a tab is still open.
+SSE and WebSockets both meet the requirements, since for the application they have roughly the same delay and cost.
+WebSockets were chosen for two reasons.
+First, the protocol keeps the order of messages in both directions~\parencites{rfc6455}{rfc9293},
+so a pause and a resume cannot arrive the other way round and leave the Song paused on all Playback Devices.
+Second, the protocol lets the server check that a tab is still open~\parencite{rfc6455},
+so the list of Playback Devices stays correct.
+With SSE, the browser would send its own messages as separate HTTP requests,
+so the Frontend would need its own counter to keep them in order, and its own heartbeat requests to show that a tab is still open.
 The cost of WebSockets is a second interface next to the HTTP API\@.
 
 The server sends two types of messages over the WebSocket connection:
 messages that only say which data has changed, and messages that contain the data itself.
-After such a message, the open tabs mark their copies of this data as out of date and fetch it again over the HTTP API\@.
+After a message of the first type, the open tabs mark their copies of this data as out of date and fetch it again over the HTTP API\@.
 Hence the permission checks of the HTTP API cover this data, and the WebSocket code needs no second copy of them.
 The second type is used for typing indicators, the list of Playback Devices, and Playback updates, such as a pause or the new position.
 Typing indicators and the list of Playback Devices are not stored in the database, so there is nothing to fetch,
@@ -153,7 +154,7 @@ It can send the ID as a cookie, which the browser then adds to every request by 
 It can also send the ID in a response of the HTTP API, which the Frontend then stores in browser storage and adds to each request as a header.
 A cookie was chosen because it also works with requests that the Frontend does not construct,
 such as the WebSocket handshake~\parencite{owasp_websocket} or the loading of images.
-The cookie must be \texttt{HttpOnly}, since this guards against XSS attacks~\parencite{mdn_httponly,rfc10017}.
+The cookie must be \texttt{HttpOnly}, so that a script injected by an XSS attack cannot read it~\parencite{mdn_httponly,rfc10017}.
 However, a cookie that the browser sends by itself brings the risk of CSRF\@.
 Hence the Backend gives the Frontend a CSRF token and checks it on every request that changes data~\parencite{owasp_csrf}.
 
@@ -192,7 +193,7 @@ Audio and images are kept as files on disk, because a standard web server can th
 \subsection{Backend and Database}\label{sec:backend}
 Although using TypeScript with Node.js~\parencite{nodejs} would allow the Frontend and Backend to share types directly,
 Python~\parencite{python} was chosen for the Backend because the author wanted to gain more experience with the language.
-To work around this limitation, the Backend generates an OpenAPI schema~\parencite{openapi_spec} from its code, which the Frontend then uses to generate its types.
+To work around the lack of shared types, the Backend generates an OpenAPI schema~\parencite{openapi_spec} from its code, and the Frontend generates its types from this schema.
 
 The Backend also uses a framework, so it does not have to re-implement the common functions of a web server.
 The framework is chosen from the three most used Python web frameworks in the Python Developers Survey 2024~\parencite{python_survey_2024}:
@@ -246,11 +247,11 @@ Table~\ref{tab:other_technologies} gives each tool with a short reason.
         \toprule
         \textbf{Need} & \textbf{Tool} & \textbf{Reason} \\
         \midrule
-        Player for MPEG-DASH and HLS & Shaka Player \parencite{shaka_player} & It plays both formats, so the HLS manifests written for iPhone need no second player. dash.js~\parencite{dashref} plays only MPEG-DASH\@. \\
+        Player for MPEG-DASH and HLS & Shaka Player \parencite{shaka_player} & It plays both formats, so the HLS manifests written for iPhone need no second player (dash.js~\parencite{dashref} and hls.js~\parencite{hlsjs} can each play only one format). \\
         \addlinespace
         Validation and encoding & FFmpeg \parencite{ffmpeg} & One tool covers both steps, and it also measures the loudness for normalization. \\
         \addlinespace
-        Segments and manifests & Shaka Packager \parencite{shaka_packager} & The makers of Shaka Player also offer a tool that encodes with FFmpeg and writes the segments and manifests with Shaka Packager~\parencite{shaka_streamer}. \\
+        Segments and manifests & Shaka Packager \parencite{shaka_packager} & It comes from the creators of Shaka Player, so its segments and manifests are compatible with the player~\parencite{shaka_streamer}. \\
         \addlinespace
         Background tasks for the steps after the validation & Celery \parencite{celery} & The encoding of a long Song can take minutes, so these steps run after the upload response, and the Artist does not wait for them. For such tasks, the documentation of Django recommends a separate worker process with a queue~\parencite{django_tasks}. \\
         \addlinespace

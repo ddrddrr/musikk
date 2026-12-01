@@ -48,23 +48,19 @@
     gender      = m,
     advisor     = {Mgr. Luděk Bártek, Ph.D.},
     title       = {Music Management Application},
-    keywords    = {Audio Streaming, Web Application, Communication Features, Chat, Comments, Playback Synchronization, User Testing},
+    keywords    = {Audio Streaming, Web Application, Communication Features, Django, React},
     abstract    = {%
-    Listeners often talk about the music they stream in messaging apps, outside the streaming services.
-    None of the reviewed streaming services that are available outside China
+    Streaming services are now the most common way to listen to music.
+    Many users also want to use them to communicate with one another and discuss the music they listen to.
+    However, none of the largest streaming services available outside China
     combines the main communication features of social network sites: chats, posts, and comments.
     This thesis designs and implements a web application that combines the standard features
-    of an audio streaming service with these communication features, and it tests the user interface with users.
+    of an audio streaming service with these communication features.
 
-    The thesis first analyzes the problem with a survey on how people listen to music and talk about it,
-    and with a review of existing streaming services.
+    The thesis first analyzes the problem with a survey of listeners and a review of existing streaming services.
     It then specifies the application with a domain model, use case diagrams, and requirements,
     and compares the alternatives for each main design decision.
-
-    The deployed application meets all Must Have requirements and all but two Should Have requirements.
-    In a user test with 11 first-time participants, 97 of 105 task attempts were completed without help.
-    The communication features worked for all participants.
-    The test findings led to interface changes.
+    After the implementation, the application is tested with real users.
     },
     thanks      = {%
     I would like to thank Mgr. Luděk Bártek, Ph.D., for his time and valuable advice throughout the preparation of this thesis.
@@ -110,6 +106,9 @@
 \setcounter{biburllcpenalty}{9000}
 \setcounter{biburlucpenalty}{9000}
 \usepackage{hyperref} %% Context-sensitive quotation marks
+% A short page keeps normal spacing and leaves the empty space at the bottom,
+% so the gaps under headings and around figures do not grow.
+\raggedbottom
 
 % macros
 \newcommand{\chapterref}[1]{%

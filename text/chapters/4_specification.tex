@@ -6,21 +6,18 @@ Capitalized terms represent concepts of the application~(\hyperref[sec:domain_mo
 
 
 \section{Choice of Features}\label{sec:features}
-The goal of the thesis~(\chapterref{ch:intro}) is to combine standard features of an audio streaming service
+The goal of the thesis is to combine standard features of an audio streaming service
 with the communication features that the survey and the platform review in \chapterref{ch:platforms} support.
 
 In this thesis, standard streaming features are the features that every major streaming service has,
 such as the services reviewed in \chapterref{ch:platforms}.
 The application primarily includes the features that a User needs to listen to music.
 These are Playback with a Playback Queue, search, browsing of new music, and a library of Liked Songs, Playlists, and History.
-Four other standard features are left out~(\hyperref[sec:left_out]{Won't Have Features}).
-One of them is licensing, so the music comes from Artists, who upload their own Songs as Albums.
+Other four common features are left out (for example, licensing), see \hyperref[sec:left_out]{Won't Have Features} for more detail.
 
 The application also adds two features to Playback.
-A User can have the application open in several tabs, or in several browsers.
-All tabs of a User show the same, synchronized, Playback information, so the User can control the Playback from any tab.
-However, if every tab played the current Song, several tabs would play it at the same time.
-Hence only one tab plays the audio, and the User can choose which one.
+All tabs of a User show the same Playback, so the User can control it from any tab, for example pause a Song that plays on another computer.
+Only the tab that the User chooses plays the audio, so that the Song does not play twice.
 In addition, Songs differ in loudness, and loudness normalization brings them to about the same level~\parencite{spotify_volume_normalization},
 so the User does not have to change the volume between Songs.
 
@@ -30,25 +27,20 @@ Each feature supports communication in a different way:
     \item \textbf{Chats}: A Chat lets the User communicate with people they already know.
     Many respondents chose to send links through messaging apps~(Question~\ref{q:share_method}),
     and those who did were more interested in communication features than those who did not~(Figure~\ref{fig:survey_social_features}).
-    A User can start a Chat only with Friends, so that no stranger can start a Chat with the User.
-    \item \textbf{Posts}: Posts reach all Users through the global Feed and the User Profile.
+    \item \textbf{Posts}: Posts reach all Users through the global post Feed and the User Profile.
     They help Users who do not know many people with similar taste to find these people~(Questions~\ref{q:similar_taste} and~\ref{q:connect}).
-    \item \textbf{Comments}: Comments on a public Album or Playlist, or on one of its Songs, let Users discuss the music with others who share their interest.
-    The examples of Question~\ref{q:social_features} included discussions of playlists and songs.
+    \item \textbf{Comments}: Comments on public Albums and Playlists or Songs let Users discuss the music with others who share their interest.
 \end{itemize}
 
 Every Post, Comment, and Chat message can have an Attachment.
 An attached Song can be played where it is shared, keeping the music and conversation in the same application.
 
-Because Chats are between Friends, every Friend in Friend Activity is someone the User can start a Chat with.
-Friend Activity also lets Users find new music through their Friends,
-as many respondents do through people they know~(Question~\ref{q:discovery}).
+As for Friend Activity, it lets Users find new music through their Friends and can help start conversations about this new music.
 
 
 \section{Domain Model}\label{sec:domain_model}
 Figures~\ref{fig:domain_music} and~\ref{fig:domain_social} show the domain model of the application~(its entities and their relations)
 as UML~\parencite{uml} class diagrams.
-It holds the concepts that the chosen features need, and the use cases and requirements use its terms.
 The model is split into a music part and a social part.
 User, Song, and Collection belong to both parts, so they appear in both figures.
 
@@ -91,7 +83,7 @@ the other terms used throughout the thesis and describes some of the entities:
     Every User has a personal Feed.
     Only its owner writes Posts on it, except for Replies, which any User can write.
     The global Feed shows the Posts of all personal Feeds.
-    \item \textbf{User Profile}: The view that shows the personal Feed, Playlists, and Albums of a User.
+    \item \textbf{User Profile}: The view that shows the User information (name, bio, avatar), their personal Feed, Playlists, and Albums of a User.
     \item \textbf{Friend Activity}: The Songs that the Friends of a User are playing now.
 \end{itemize}
 
@@ -129,8 +121,8 @@ Must Have functional requirements:
     \item\label{fr:user_profiles} Users can open the User Profiles of other Users.
     \item\label{fr:follow} Users can follow or unfollow other Users. They can see their own Followers, followed Users, and Friends.
     \item\label{fr:posts} Users can write Posts on their personal Feed and read the personal Feeds of other Users and the global Feed.
-    \item\label{fr:comments} Users can comment on public Albums and Playlists and on the Songs of public Albums. They see when another User is typing a Comment.
-    \item\label{fr:chats} Users can chat with one Friend or with a group of Friends, and they see when another member of the Chat is typing.
+    \item\label{fr:comments} Users can comment on public Albums and Playlists and on the Songs of public Albums.
+    \item\label{fr:chats} Users can chat with one Friend or with a group of Friends.
     \item\label{fr:replies} Users can reply to Publications.
     \item\label{fr:attachments} Users can attach a Song, a Collection, or a User to a Publication.
     \item\label{fr:friend_activity} Users can see Friend Activity.
@@ -141,6 +133,7 @@ Should Have functional requirements:
     \setcounter{enumi}{18}
     \item\label{fr:device_choice} Users can choose which of their Playback Devices plays the audio.
     \item\label{fr:loudness} Users can turn loudness normalization on or off.
+    \item\label{fr:typing} Users see a typing indicator while another User writes a Comment or a Chat message.
     \item\label{fr:notifications} Users get a Notification about a Reply to their Post or Comment, a new Follower, or a new Chat message.
     \item\label{fr:feed_filter} Users can filter the global Feed by their relation to the authors.
     \item\label{fr:chat_attachments} Users can see all Attachments shared in a Chat.
@@ -158,7 +151,6 @@ Must Have non-functional requirements:
     \item\label{nfr:continuous_playback} Playback does not stop when the User moves to another part of the application.
     \item\label{nfr:adaptive} Playback adapts to the speed of the connection.
     \item\label{nfr:load_ahead} The application keeps only a short forward buffer of audio ahead of the Playback position, not the whole Song.
-    If it loaded the whole Song in advance, the remaining audio would go unheard whenever the User stopped Playback early.
 \end{enumerate}
 
 Should Have non-functional requirements:
@@ -175,7 +167,7 @@ Should Have non-functional requirements:
 
 
 \section{Won't Have Features}\label{sec:left_out}
-Five features were left out, and one of them is a communication feature.
+Five features were left out.
 Four of them are features every major streaming service has:
 a recommendation engine, offline playback, licensing, and Digital Rights Management~(DRM)~\parencite{spotify_recommendations,spotify_offline,spotify_getting_music,amazon_10k_2025}.
 They are needed for a production-ready application.

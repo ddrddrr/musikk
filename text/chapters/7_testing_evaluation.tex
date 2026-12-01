@@ -3,7 +3,7 @@ This chapter describes how the application was tested, which requirements of \ch
 
 
 \section{Functional Testing}\label{sec:functional_testing}
-Each feature on the Backend has automated unit and integration tests, 386 in total~(\hyperref[app:testing]{User Test Tasks and Backend Tests}).
+Each feature on the Backend has automated unit and integration tests.
 The Frontend has no automated tests, and the main use cases were tested by hand
 in Firefox and Chrome on Windows and macOS, and in Safari on macOS\@.
 
@@ -85,7 +85,7 @@ Of the 105 attempts, 97 were completed without help, 4 with help, and 4 failed.
     \end{tabular} 
 \end{table}
 
-Errors in the application caused three of the four failures and one of the four attempts completed with help.
+Errors in the application caused three of the four failures and one of the four attempts that were completed with help.
 In task 1, one participant confirmed the email address on a phone and then could not log in,
 and another could not log in with capital letters in the email address.
 In task 2, Safari on a Mac played no audio.
@@ -149,7 +149,7 @@ which is easier to understand.
 
 \section{Production Readiness}\label{sec:production_readiness}
 The application meets all Must Have and Should Have requirements of \chapterref{ch:specification} except two.
-Functional requirement~\ref{fr:loudness} is met only in part, because Safari has no loudness normalization.
+Functional requirement~\ref{fr:loudness} is met only in part, because loudness normalization does not work in Safari.
 Non-functional requirement~\ref{nfr:mobile} is not met, because the application works only in desktop browsers.
 On a phone, it shows a page that says that phones are not supported.
 However, these requirements cover only what the goal of the thesis needs, and a public service needs more.
@@ -157,7 +157,7 @@ However, these requirements cover only what the goal of the thesis needs, and a 
 The largest missing part is the handling of the rights to the music.
 The application assumes that Artists upload only music that they hold the rights to.
 The application does not check music rights, offer terms of use, provide a way to report a Song, or pay royalties.
-On the deployed server, only people who know a sign-up password can sign up.
+On the deployed server, only people who know the sign-up password can sign up.
 This password limits who can upload, but it does not check the rights to the music.
 Moreover, some labels would put their music on the service only with DRM~\parencite{amazon_10k_2025,apple_10k_2024}.
 The \hyperref[app:wont_have]{Features Needed for Production Use} appendix describes the work that licensing and DRM would need.
@@ -190,7 +190,7 @@ the application could be improved in these ways:
     would let Users listen on their phones.
     \item The dialog for an Attachment could offer the Songs that the User recently liked or played, before the User types a name.
     \item\label{subsec:imp_clock} A passive Playback Device could estimate the position more precisely.
-    Its estimate lags behind by the time that a snapshot takes to arrive~(\hyperref[sec:playback]{Playback on Several Playback Devices}).
+    Its estimated position is behind the real one by the time that a snapshot takes to arrive~(\hyperref[sec:playback]{Playback on Several Playback Devices}).
     The Frontend could measure this time against the clock of the Server, as the Network Time Protocol does~\parencite{rfc5905_ntp}.
     \item With more Users, a content delivery network could serve the audio files, because the Proxy serves them as static files.
     The login check of the Proxy would then have to move to signed cookies.

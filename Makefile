@@ -1,4 +1,4 @@
-.PHONY: help setup-tools setup-ffmpeg setup-shaka check-tools check-ffmpeg check-shaka clean-tools run-local-docker run-local-docker-down run-local-docker-reset run-local-docker-seed run-local-docker-clear run-local-dev run-local-dev-down run-local-dev-seed run-local-dev-clear diagrams diagram render-diagrams screenshots text
+.PHONY: help setup-tools setup-ffmpeg setup-shaka check-tools check-ffmpeg check-shaka clean-tools run-local-docker run-local-docker-down run-local-docker-reset run-local-docker-seed run-local-docker-clear run-local-dev run-local-dev-down run-local-dev-seed run-local-dev-clear diagrams diagram render-diagrams screenshots charts text text-full
 
 UNAME := $(shell uname -s)
 ARCH := $(shell uname -m)
@@ -179,3 +179,15 @@ text: ## Build the thesis PDF into text/out
 		echo "biber does not start, so the build uses $$BIBER"; \
 	fi; \
 	cd text && uv run --no-project --python 3.13 -- latexmk -pdf -outdir=out -e "\$$biber='$$BIBER %O %S'" thesis.tex
+
+# graphs.py reads the survey answers from text/music_consumption_survey_results.csv.
+# The Agg backend draws without a window, so matplotlib does not start the macOS GUI
+charts: ## Draw the survey charts into text/charts
+	cd text && MPLBACKEND=Agg uv run --no-project --python 3.13 --with pandas --with matplotlib -- python graphs.py
+
+# The steps run one after another, not as prerequisites, because "make -j" could run prerequisites at the same time
+text-full: ## Take the screenshots, render the diagrams and charts, then build the thesis PDF
+	$(MAKE) --no-print-directory screenshots
+	$(MAKE) --no-print-directory diagrams
+	$(MAKE) --no-print-directory charts
+	$(MAKE) --no-print-directory text

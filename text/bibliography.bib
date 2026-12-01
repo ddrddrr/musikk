@@ -1106,21 +1106,31 @@ and 192 kbit/s},
     langid = {english}
 }
 
+% Read on 1 December 2026. First post of 12 September 2020, 27 samples. FFmpeg's own encoder ran as "-c:a aac" in an
+% FFmpeg build N-98640-gfa7ad81dab, FDK as "-c:a libfdk_aac" with FDK-AAC 2.0.1, both with "-b:a 96k" and "-b:a 128k".
+% Means at 128 kbps: exhale 4.39, FDK 4.27, FAAC 3.76, FFmpeg 3.44. At 96 kbps: exhale 4.15, FDK 3.49, FAAC 3.20,
+% FFmpeg 2.97. Apple's encoder was not tested.
 @ONLINE{aac_codec_cmp_1,
+    author = {Kamedo2},
     title = {Personal Listening Test of AAC-LC and xHE-AAC at 96kbps and 128kbps},
+    organization = {Hydrogenaudio},
     url = {https://hydrogenaudio.org/index.php?topic=119861.0},
-    urldate = {2026-01-24},
+    date = {2020-09-12},
+    urldate = {2026-12-01},
     langid = {english}
 }
 
-% Read on 30 November 2026. First post of 17 October 2020. Apple's encoder ran through qaac 2.67 with CoreAudioToolbox
-% 7.10.9.0, the same Apple encoder that FFmpeg's aac_at calls, and not through FFmpeg itself. FDK is fdkaac 1.0.0 with
-% libfdk-aac 4.0.0, and FFmpeg's own encoder ran as "-c:a aac" (FFmpeg 4.3.1). Means: Apple 4.63, FHG 4.13, FDK 4.04,
-% Nero 3.69, FAAC 2.94, FFmpeg 2.50.
+% Read on 30 November 2026, checked again on 1 December 2026. First post of 17 October 2020. Apple's encoder ran through
+% qaac 2.67 with CoreAudioToolbox 7.10.9.0 (ABR 128 kbps), the same Apple encoder that FFmpeg's aac_at calls, and not
+% through FFmpeg itself. FDK is fdkaac 1.0.0 with libfdk-aac 4.0.0 (CBR 128 kbps), and FFmpeg's own encoder ran as
+% "-c:a aac -b:a 128k" (FFmpeg 4.3.1). Means: Apple 4.63, FHG 4.13, FDK 4.04, Nero 3.69, FAAC 2.94, FFmpeg 2.50.
 @ONLINE{aac_codec_cmp_2,
+    author = {guruboolez},
     title = {Personal Blind Listening Test of AAC at 128 kbps (six encoders \& 105 samples)},
+    organization = {Hydrogenaudio},
     url = {https://hydrogenaudio.org/index.php?topic=120062.0},
-    urldate = {2026-01-24},
+    date = {2020-10-17},
+    urldate = {2026-12-01},
     langid = {english}
 }
 
@@ -1386,6 +1396,8 @@ and 192 kbit/s},
     doi = {10.1109/JRPROC.1949.232969}, langid = {english}
 }
 
+% Read on 1 December 2026. Page 2: "With the current higher sample rates, the file size is doubled or even four times
+% larger". This is about uncompressed audio. FLAC size depends on the signal, so the text says only "usually larger".
 @ONLINE{lavry_sample_rate,
     author = {Dan Lavry},
     title = {The Optimal Sample Rate for Quality Audio},
@@ -1395,10 +1407,14 @@ and 192 kbit/s},
     langid = {english}
 }
 
+% Checked on 1 December 2026. The old search.cfm URL returned 404. The abstract recommends 48 kHz for the origination,
+% processing and interchange of professional PCM audio and recognizes 44.1 kHz for certain consumer uses, 32 kHz for
+% transmission and 96 kHz for wider bandwidth. Reaffirmed in 2023. The page blocks automated requests.
 @ONLINE{aes5,
     title = {AES5-2018: AES Recommended Practice for Professional Digital Audio. Preferred Sampling Frequencies for Applications Employing Pulse-Code Modulation},
-    url = {https://www.aes.org/publications/standards/search.cfm?docID=14},
-    urldate = {2026-05-14},
+    organization = {Audio Engineering Society},
+    url = {https://aes.org/publications/standards-store/?id=14},
+    urldate = {2026-12-01},
     date = {2018},
     langid = {english}
 }

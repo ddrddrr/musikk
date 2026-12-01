@@ -3,7 +3,7 @@ This appendix describes how an uploaded Song is checked and prepared~(\hyperref[
 Its sections follow the order of the processing: file checks, audio conversion, encoding, loudness measurement, and segment creation.
 
 
-\section{Checks of the Uploaded File}\label{app:audio_checks}
+\section{Validation of Uploaded Audio}\label{app:audio_checks}
 The Server checks each uploaded file inside the upload request (step 3 in Figure~\ref{fig:album_upload}).
 It first checks the size of the file.
 Then it reads the properties of the audio with FFprobe, a tool that comes with FFmpeg,
@@ -41,7 +41,8 @@ Mono uploads remain mono because upmixing would increase file size without addin
 Sources with three or more channels are downmixed to stereo by adding
 \texttt{aresample=out\_chlayout=stereo} to the FFmpeg filter chain.
 
-Music masters use one of two standard rates, 44.1\,kHz or 48\,kHz~\parencite{aes5}, or a multiple of one of them.
+The conversion uses two base rates, 44.1\,kHz and 48\,kHz.
+AES5, a standard of the Audio Engineering Society, recommends 48\,kHz for professional audio and accepts 44.1\,kHz for some consumer uses~\parencite{aes5}.
 The conversion resamples a source at 2, 4, or 8 times one of these rates down to that rate.
 Any other rate above 44.1\,kHz becomes 44.1\,kHz.
 Files below 44.1\,kHz are left as they are, since upsampling adds no information.
@@ -54,7 +55,7 @@ and people hear only up to about 20\,kHz, less with age~\parencite{hearing_range
     % TODO: check the Reiss wording and add a page number from the AES PDF.
     \item In the FLAC version, a higher rate would keep sound above 22.05\,kHz.
     In listening tests, listeners distinguished such audio from 44.1 or 48\,kHz audio only slightly more often than chance, mostly when they were trained~\parencite{hires_meta_analysis}.
-    The FLAC version would also be at least twice as large~\parencite{lavry_sample_rate}.
+    The FLAC version would also usually be larger~\parencite{lavry_sample_rate}.
     \item In the AAC versions, a higher rate would add nothing,
     because \texttt{libfdk\_aac} removes the highest frequencies by default~\parencite{ffmpeg_aac}.
 \end{itemize}
@@ -99,15 +100,14 @@ If FFprobe reports no bitrate, the pipeline assumes 128\,kbps.
 
 FFmpeg comes with several AAC encoders, and three of them were compared:
 \begin{itemize}
-    \item \texttt{aac\_at} gives at least the quality of \texttt{libfdk\_aac}~\parencite{ffmpeg_aac,aac_codec_cmp_2}.
+    \item \texttt{aac\_at} uses Apple's AAC encoder, which a listening test from 2020 rated higher than \texttt{libfdk\_aac} at 128\,kbps~\parencite{aac_codec_cmp_2}.
     However, it was not chosen, because then the Server could run only on Apple computers.
     It needs Apple's AudioToolbox, which is normally available only on macOS~\parencite{ffmpeg_aac},
     and the license of macOS allows it to run only on Apple-branded computers~\parencite{aac_at_licensing}.
     \item \texttt{aac} is FFmpeg's own AAC encoder.
-    It was also rejected, because its quality is lower than that of the other two encoders~\parencite{aac_codec_cmp_1,aac_codec_cmp_2}.
-    The listening tests that show this were made before FFmpeg 9.1, which improved \texttt{aac} in November 2026~\parencite{ffmpeg_changelog,ffmpeg_releases}.
-    For FFmpeg 9.1, the FFmpeg Wiki now ranks \texttt{aac} above the other two encoders~\parencite{ffmpeg_aac}, but the Server builds FFmpeg 8.0.1.
-    \item \texttt{libfdk\_aac} gives the second-best quality and was chosen.
+    It was also rejected, because two listening tests from 2020 rated it lower than \texttt{libfdk\_aac} at 96 and 128\,kbps~\parencite{aac_codec_cmp_1,aac_codec_cmp_2}.
+    FFmpeg 9.1 improved \texttt{aac} in November 2026~\parencite{ffmpeg_changelog,ffmpeg_releases}, but the Server builds FFmpeg 8.0.1.
+    \item \texttt{libfdk\_aac} was chosen.
     However, the image of the Server includes FFmpeg built with both \texttt{libfdk\_aac} and code under the GNU General Public License~(GPL),
     and the license of \texttt{libfdk\_aac} is not compatible with the GPL~\parencite{ffmpeg_aac}.
     Such a build cannot be redistributed~\parencite{ffmpeg_configure},

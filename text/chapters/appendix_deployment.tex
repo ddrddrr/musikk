@@ -85,10 +85,9 @@ make run-local-docker-seed
 #       exec server python manage.py initmodels
 \end{minted}
     The command creates Users, Artists, Songs with audio, Albums, Playlists, Posts, and Chats.
-    Near the start of its output, it prints one line for each account it creates,
+    It prints one line for each account it creates,
     for example \texttt{artist: <email> / <password>}.
     On the first run, the command also generates sample audio files with FFmpeg and processes them like uploaded Songs.
-    Later runs reuse these files.
 
     \item Open \path{http://localhost} and log in with one of the printed accounts.
     A new User can also sign up, and with the switch ``I'm an artist'' turned on, the new account is an Artist.
@@ -96,7 +95,7 @@ make run-local-docker-seed
 
     \item Check the upload and Playback.
     Log in as an Artist, click ``Upload'' in the header, and fill in the details of the Album.
-    On the next page, add a WAV or FLAC file and click ``Upload Songs''.
+    On the next page, enter a title for the Song, add a WAV or FLAC file, and click ``Upload Songs''.
     When the Song is ready, click ``Create Album'', which publishes the Album, and play the Song.
     Open the application in a second tab: its Devices list in the player bar shows both tabs,
     and the second tab follows the position of the first one.
@@ -123,6 +122,8 @@ The steps are the same as on a local machine, with these changes:
     \item The file has the domain musikk.stream in \texttt{SERVICE\_URL}, \texttt{FRONTEND\_URL}, and \texttt{DJANGO\_ALLOWED\_HOSTS}.
     Another domain goes into these values and into the first line of \path{src/frontend/Caddyfile.prod}.
     The Proxy then gets the TLS certificate for the domain automatically.
+    The mail values \texttt{MAILGUN\_SENDER\_DOMAIN}, \texttt{DEFAULT\_FROM\_EMAIL}, and \texttt{SERVER\_EMAIL} use mail.musikk.stream,
+    which changes to a domain that is verified with the mail service.
     \item The file leaves out the lines that turn off secure cookies, the redirect to HTTPS, and the email confirmation.
     It also leaves out the line that selects the configuration of the Proxy for a local run.
     Without these lines, the secure defaults apply, so a new User has to confirm the email address before the first login.

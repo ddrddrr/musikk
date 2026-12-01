@@ -8,7 +8,7 @@ The User's Friend then sends the User a Song from the Album in a Chat.
 \section{System Overview}\label{sec:system_overview}
 Figure~\ref{fig:architecture} shows the services of the application in the C4 container notation~\parencite{c4_model}.
 The Frontend communicates to the Backend only through the Proxy. 
-In addition, the Proxy serves static and media (images, audio) files for the Frontend.
+In addition, the Proxy serves static files and media files (images, audio) for the Frontend.
 The Proxy is a Caddy~\parencite{caddy} web server, chosen because it manages TLS certificates by itself~\parencite{caddy_https}.
 
 \begin{figure}[htbp]
@@ -28,7 +28,7 @@ and each tab also keeps one WebSocket connection to the Server.
 Over this WebSocket connection, the Frontend sends \emph{actions}, such as a Playback pause,
 and the Server sends \emph{events}, such as the new Playback position.
 The Server hands the background tasks to the Worker through a queue in Redis,
-and both the Server and the Worker send WebSocket events to the open tabs through Redis~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
+and both the Server and the Worker send WebSocket events through Redis as well~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
 
 The Proxy, Server, Worker, Database, and Redis run as Docker containers managed by Docker Compose~\parencite{docker_compose}.
 The \hyperref[app:deployment]{Deployment} appendix gives the steps to run the application,
@@ -39,7 +39,7 @@ and the \hyperref[app:code_organization]{Code Organization} appendix shows where
 Figure~\ref{fig:ui_home} shows the home view of the application.
 The header and the player bar belong to one layout component, which stays on the screen in every view.
 When the User opens another view, the browser does not load a new page.
-Instead, the Frontend uses React Router~\parencite{reactrouterdom} to replace only the content between the header and the player bar~(\hyperref[sec:application_type]{Application Type} in \chapterref{ch:planning}).
+Instead, the Frontend uses React Router~\parencite{reactrouterdom} to replace only the content between the header and the player bar.
 The audio element is in the player bar, so it is never removed, and Playback does not stop.
 If a view fails while it renders, an appropriate error message is rendered instead, while the header, the player bar, and Playback stay.
 
@@ -83,13 +83,12 @@ If the Frontend sends the same request again after a lost response,
 the Server finds the Song with this ID and returns it instead of creating a second one.
 The Server saves the uploaded file (step 2) and validates it (step 3).
 The validation runs inside the upload request and not in the Worker, since it is fast,
-and a file that fails it is rejected right away.
+and a file that is not valid is rejected right away.
 
 For a valid file, the Server saves the Song with the status queued and creates a processing task for the Worker.
-The Worker processes the Song in the background~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}),
+The Worker processes the Song in the background,
 so the response does not wait until it finishes.
-The \hyperref[app:audio_details]{Audio Processing Pipeline Details} appendix gives the details of the validation and of the encoded versions:
-lossy versions for every upload, and also a lossless one for a lossless upload.
+The \hyperref[app:audio_details]{Audio Processing Pipeline Details} appendix gives the details of the validation and of the encoded versions.
 
 When the Worker changes the status of a Song, it sends a WebSocket event to the tab of the Artist (step 11),
 and the upload view loads the status of each Song again (step 12).
@@ -136,12 +135,12 @@ so the audio loads as described in \hyperref[sec:audio_delivery]{Audio Delivery}
 With these settings, the forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
 
 The application also lets the User turn loudness normalization on or off.
-The Worker measures the percieved loudness of the Song once, when it processes the uploaded Song~(\hyperref[app:audio_loudness]{Loudness Measurement}).
-The Frontend passes all audio through the Web Audio API~\parencite{web_audio_api}, which lets it manipulate the loudness of each concrete song
-in order to make them feel the same. The volume changes only in the browser, the files themselves stay intact, hence
-the same audio files serve Users with normalization on and off.
+The Worker measures the perceived loudness of each Song once, when it processes the upload~(\hyperref[app:audio_loudness]{Loudness Measurement}).
+The Frontend passes all audio through the Web Audio API~\parencite{web_audio_api}, which lets it change the loudness of each Song
+so that all Songs sound about equally loud. The volume changes only in the browser, and the files themselves stay intact.
+Hence the same audio files serve Users with normalization on and off.
 Safari does not pass the audio of a stream to the Web Audio API~\parencite{webkit_mse_webaudio,webkit_hls_webaudio},
-so Safari does not support normalization.
+so normalization does not work in Safari.
 
 
 \section{Playback on Several Playback Devices}\label{sec:playback}
@@ -172,7 +171,7 @@ This estimate lessens the load, because the Server stores and sends fewer report
 
 The time of the report comes from the clock of the Server, which can differ from the clock of the tab.
 Every snapshot therefore also contains the Server's current time, which lets the tab estimate the difference between the two clocks.
-The estimate ignores how long the snapshot takes to arrive, so it lags by that amount.
+The estimate ignores how long the snapshot takes to arrive, so the estimated position is behind the real one by that amount.
 
 A pause, a resume, or a seek on a passive Playback Device goes through the Server to the Active Playback Device,
 which applies it and reports the result.

@@ -69,7 +69,7 @@ Tasks 2, 4, and 10 also asked one extra question, which is given under the task.
 \section{Backend Tests}
 The tests of the Backend can run in the container of the Server.
 With the containers of the \hyperref[app:deployment]{Deployment} appendix running, this command runs all of them:
-% TODO: run this command at the submitted commit, check that all tests pass, and update the count in Functional Testing.
+% TODO: run this command at the submitted commit and check that all tests pass.
 \begin{minted}{bash}
 docker compose --env-file .env.prod -f docker-compose-prod.yml \
     exec server python manage.py test
