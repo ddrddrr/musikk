@@ -1,9 +1,9 @@
 import { authRef } from "@/api/authRef.ts";
-import { login as loginAPI, logout as logoutAPI } from "@/features/auth/api.ts";
+import { login as loginAPI, logout as logoutAPI } from "@/features/auth/api/mutations.ts";
 import { AuthContext } from "@/features/auth/providers/AuthContext.tsx";
 import { fetchMe } from "@/features/user/api/queries.ts";
 import { userKeys } from "@/features/user/api/queryKeys.ts";
-import { BaseUser } from "@/features/user/types.ts";
+import { CurrentUser } from "@/features/user/types.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { ReactNode, useCallback, useEffect, useMemo } from "react";
@@ -22,8 +22,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         isLoading,
         refetch,
         error,
-    } = useQuery<BaseUser | null>({
-        queryKey: userKeys.base,
+    } = useQuery<CurrentUser | null>({
+        queryKey: userKeys.me(),
         queryFn: fetchMe,
         retry: false,
         staleTime: 30 * 60 * 1000, // 30 minutes
@@ -47,7 +47,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
         queryClient.clear();
         Cookies.remove("csrftoken");
-        Cookies.remove("sessionid");
         void navigate("/login");
     }, [queryClient, navigate]);
 
@@ -69,5 +68,5 @@ export function AuthProvider({ children }: AuthProviderProps) {
         [isAuthenticated, user, isLoading, login, logout],
     );
 
-    return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
+    return <AuthContext value={contextValue}>{children}</AuthContext>;
 }

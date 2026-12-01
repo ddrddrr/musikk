@@ -1,44 +1,28 @@
-import { UUID } from "@/api/types.ts";
+import { ApiSchemas, UUID } from "@/api/types.ts";
 import { Collection, CollectionSong } from "@/features/collections/types.ts";
-import { BaseModel } from "@/features/common/types.ts";
 import { BaseUser } from "@/features/user/types.ts";
 
-export type AttachmentType = "collection" | "song" | "user";
-export type AttachmentObj = Collection | CollectionSong | BaseUser;
-export type PublicationForType = "collection" | "feed" | "chat";
+export type FeedConnection = "friends" | "followed" | "mine";
 
-export interface PublicationForObject {
-    type: PublicationForType;
+export type Attachment = ApiSchemas["Attachment"];
+type AttachmentType = Attachment["type"];
+
+// the object picked in the attachment picker, tagged with `kind` by the search results
+export type AttachmentObj = Collection | CollectionSong | BaseUser;
+
+export interface AttachmentRef {
+    type: AttachmentType;
     uuid: UUID;
 }
 
-export interface Attachment {
-    type: AttachmentType;
-    obj: AttachmentObj;
+export type Publication = ApiSchemas["PublicationRetrieve"];
+
+export type CommentableObjectType = "collection" | "song";
+
+// the object that owns a comment thread, in the `{type, uuid}` shape the backend uses for `created_for`
+export interface CommentableObjectRef {
+    type: CommentableObjectType;
+    uuid: UUID;
 }
 
-export interface Publication extends BaseModel {
-    author: BaseUser;
-    root_author_uuid: UUID;
-    content: string;
-    is_deleted: boolean;
-    created_for: PublicationForObject;
-    attachment: Attachment | null;
-    parent_uuid: UUID | null;
-    parent_author: BaseUser | null;
-    parent_repr: string | null;
-    has_children: boolean;
-}
-
-export interface PublicationWChildren extends Publication {
-    children: Publication[];
-}
-
-export interface Chat extends BaseModel {
-    title: string;
-    image: string | null;
-    is_direct: boolean;
-    last_message: Publication | null;
-    is_read: boolean;
-    members: BaseUser[];
-}
+export type Chat = ApiSchemas["UserChatRetrieve"];

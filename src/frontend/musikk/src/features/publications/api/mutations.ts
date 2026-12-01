@@ -1,16 +1,38 @@
 import { api_client } from "@/api/axiosConf.ts";
-import { getErrorDetail } from "@/api/errorUtils.ts";
-import { UUID } from "@/api/types.ts";
+import { ApiSchemas, UUID } from "@/api/types.ts";
+import { ChatURLs, PublicationURLs } from "@/features/publications/api/endpoints.ts";
 import { publicationKeys } from "@/features/publications/api/queryKeys.ts";
-import { ChatURLs, PublicationURLs } from "@/features/publications/api/urls.ts";
-import { AttachmentType, Chat, Publication } from "@/features/publications/types.ts";
+import { AttachmentRef, CommentableObjectRef, Publication } from "@/features/publications/types.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 interface PublicationPayload {
     content: string;
-    attachment?: { type: AttachmentType; uuid: UUID };
+    attachment?: AttachmentRef;
     parent_uuid?: UUID;
+}
+
+export interface PublicationDraft {
+    content: string;
+    attachment?: AttachmentRef;
+}
+
+interface PublicationInput extends PublicationDraft {
+    parentUUID?: UUID;
+}
+
+function buildPublicationPayload({
+    content,
+    attachment,
+    parentUUID,
+}: PublicationInput): PublicationPayload {
+    const payload: PublicationPayload = { content };
+    if (attachment) {
+        payload.attachment = attachment;
+    }
+    if (parentUUID) {
+        payload.parent_uuid = parentUUID;
+    }
+    return payload;
 }
 
 async function createPublication(url: string, payload: PublicationPayload): Promise<Publication> {
@@ -18,85 +40,51 @@ async function createPublication(url: string, payload: PublicationPayload): Prom
     return response.data;
 }
 
-interface CreatePostParams {
+interface CreatePostParams extends PublicationInput {
     userUUID: UUID;
-    content: string;
-    attachmentType?: AttachmentType;
-    attachmentUUID?: UUID;
-    parentUUID?: UUID;
 }
 
 export function useCreatePost() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({
-            userUUID,
-            content,
-            attachmentType,
-            attachmentUUID,
-            parentUUID,
-        }: CreatePostParams) => {
-            const payload: PublicationPayload = { content };
-
-            if (attachmentType && attachmentUUID) {
-                payload.attachment = { type: attachmentType, uuid: attachmentUUID };
-            }
-
-            if (parentUUID) {
-                payload.parent_uuid = parentUUID;
-            }
-
-            await createPublication(PublicationURLs.feedPosts(userUUID), payload);
+        mutationFn: async ({ userUUID, ...input }: CreatePostParams) => {
+            await createPublication(
+                PublicationURLs.feedPosts(userUUID),
+                buildPublicationPayload(input),
+            );
         },
         onSuccess: (_data, variables) => {
             void queryClient.invalidateQueries({
                 queryKey: publicationKeys.feed(variables.userUUID),
             });
             void queryClient.invalidateQueries({
-                queryKey: publicationKeys.globalFeed(),
+                queryKey: publicationKeys.globalFeeds(),
             });
             if (variables.parentUUID) {
                 void queryClient.invalidateQueries({
-                    queryKey: publicationKeys.childrenRoot(),
+                    queryKey: publicationKeys.allChildren(),
                 });
             }
         },
     });
 }
 
-interface CreateCollectionCommentParams {
-    collectionUUID: UUID;
-    content: string;
-    parentUUID?: UUID;
-    attachmentType?: AttachmentType;
-    attachmentUUID?: UUID;
+interface CreateCommentParams extends PublicationInput {
+    commentable: CommentableObjectRef;
 }
 
-export function useCreateCollectionComment() {
+export function useCreateComment() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({
-            collectionUUID,
-            content,
-            parentUUID,
-            attachmentType,
-            attachmentUUID,
-        }: CreateCollectionCommentParams) => {
-            const payload: PublicationPayload = { content };
-
-            if (attachmentType && attachmentUUID) {
-                payload.attachment = { type: attachmentType, uuid: attachmentUUID };
-            }
-
-            if (parentUUID) {
-                payload.parent_uuid = parentUUID;
-            }
-
-            await createPublication(PublicationURLs.collectionComments(collectionUUID), payload);
+        mutationFn: async ({ commentable, ...input }: CreateCommentParams) => {
+            await createPublication(
+                PublicationURLs.comments(commentable),
+                buildPublicationPayload(input),
+            );
         },
         onSuccess: (_data, variables) => {
             void queryClient.invalidateQueries({
-                queryKey: publicationKeys.collectionComments(variables.collectionUUID),
+                queryKey: publicationKeys.comments(variables.commentable),
             });
         },
     });
@@ -119,7 +107,7 @@ export function useCreateChat() {
             isDirect,
             title,
             image,
-        }: CreateChatParams): Promise<Chat> => {
+        }: CreateChatParams): Promise<ApiSchemas["UserChatCreate"]> => {
             const formData = new FormData();
 
             participants.forEach((uuid) => {
@@ -134,7 +122,10 @@ export function useCreateChat() {
                 formData.append("image", image);
             }
 
-            const response = await api_client.post<Chat>(ChatURLs.userChats(userUUID), formData);
+            const response = await api_client.post<ApiSchemas["UserChatCreate"]>(
+                ChatURLs.userChats(userUUID),
+                formData,
+            );
             return response.data;
         },
         onSuccess: (_data, variables) => {
@@ -145,64 +136,27 @@ export function useCreateChat() {
     });
 }
 
-interface CreateChatMessageParams {
+interface CreateChatMessageParams extends PublicationInput {
     userUUID: UUID;
     chatUUID: UUID;
-    content: string;
-    attachmentType?: AttachmentType;
-    attachmentUUID?: UUID;
 }
 
 export function useCreateChatMessage() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({
-            userUUID,
-            chatUUID,
-            content,
-            attachmentType,
-            attachmentUUID,
-        }: CreateChatMessageParams) => {
-            const payload: PublicationPayload = { content };
-
-            if (attachmentType && attachmentUUID) {
-                payload.attachment = { type: attachmentType, uuid: attachmentUUID };
-            }
-
-            await createPublication(ChatURLs.chatMessages(userUUID, chatUUID), payload);
+        mutationFn: async ({ userUUID, chatUUID, ...input }: CreateChatMessageParams) => {
+            await createPublication(
+                ChatURLs.chatMessages(userUUID, chatUUID),
+                buildPublicationPayload(input),
+            );
         },
         onSuccess: (_data, variables) => {
             void queryClient.invalidateQueries({
-                queryKey: publicationKeys.chatMessages(variables.chatUUID),
+                queryKey: publicationKeys.chatMessages(variables.userUUID, variables.chatUUID),
             });
             void queryClient.invalidateQueries({
                 queryKey: publicationKeys.userChats(variables.userUUID),
             });
-        },
-    });
-}
-
-interface AddChatMembersParams {
-    userUUID: UUID;
-    chatUUID: UUID;
-    participants: UUID[];
-}
-
-export function useAddChatMembers() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async ({ userUUID, chatUUID, participants }: AddChatMembersParams) => {
-            await api_client.post(ChatURLs.chatMembers(userUUID, chatUUID), {
-                participants,
-            });
-        },
-        onSuccess: (_data, variables) => {
-            void queryClient.invalidateQueries({
-                queryKey: publicationKeys.chatDetail(variables.chatUUID),
-            });
-        },
-        onError: (error) => {
-            toast.error(getErrorDetail(error, "Failed to add members"));
         },
     });
 }

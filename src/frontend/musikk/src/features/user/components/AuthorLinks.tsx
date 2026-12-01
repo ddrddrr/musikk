@@ -1,6 +1,7 @@
+import { OverflowTooltip } from "@/features/ui/tooltip.tsx";
 import { BaseUser } from "@/features/user/types.ts";
 import { cn } from "@/lib/utils.ts";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 type AuthorLinksProps = {
     authors: BaseUser[];
@@ -8,25 +9,24 @@ type AuthorLinksProps = {
 };
 
 export function AuthorLinks({ authors, className }: AuthorLinksProps) {
-    const navigate = useNavigate();
+    const allNames = authors.map((author) => author.display_name).join(", ");
 
     return (
-        <span className={cn("block truncate", className)}>
-            {authors.map((author, index) => (
-                <span key={author.uuid}>
-                    <span
-                        role="link"
-                        className="cursor-pointer hover:underline"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            void navigate(`/users/${author.uuid}`);
-                        }}
-                    >
-                        {author.display_name}
+        <OverflowTooltip label={allNames}>
+            <span className={cn("block truncate", className)}>
+                {authors.map((author, index) => (
+                    <span key={author.uuid}>
+                        <Link
+                            to={`/users/${author.uuid}`}
+                            className="relative z-10 hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {author.display_name}
+                        </Link>
+                        {index < authors.length - 1 && ", "}
                     </span>
-                    {index < authors.length - 1 && ", "}
-                </span>
-            ))}
-        </span>
+                ))}
+            </span>
+        </OverflowTooltip>
     );
 }

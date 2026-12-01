@@ -1,29 +1,36 @@
 from dj_rest_auth.registration.views import (
     RegisterView,
-    VerifyEmailView,
     ResendEmailVerificationView,
+    VerifyEmailView,
 )
 from dj_rest_auth.views import (
-    PasswordResetView,
-    PasswordResetConfirmView,
     LoginView,
     LogoutView,
     PasswordChangeView,
+    PasswordResetConfirmView,
+    PasswordResetView,
 )
 from django.urls import path
 from django.urls.conf import include
 
 from users.api.v1.views import (
-    UserRetrieveView,
-    MeView,
-    FriendsView,
-    FollowersView,
     FollowedView,
+    FollowersView,
+    FriendsView,
+    MeView,
+    RegistrationSettingsView,
+    UserRetrieveView,
     csrf,
+    media_access,
 )
 
 dj_rest_auth_urls = [
     path("registration", RegisterView.as_view(), name="rest_register"),
+    path(
+        "registration/settings",
+        RegistrationSettingsView.as_view(),
+        name="registration-settings",
+    ),
     path(r"verify-email", VerifyEmailView.as_view(), name="rest_verify_email"),
     path(
         r"resend-email",
@@ -43,6 +50,7 @@ dj_rest_auth_urls = [
 urlpatterns = [
     path("auth/", include(dj_rest_auth_urls)),
     path("csrf", csrf),
+    path("media-access", media_access, name="media-access"),
     path(
         "users/<uuid:uuid>",
         UserRetrieveView.as_view(),

@@ -1,29 +1,23 @@
+import { CenteredSpinner } from "@/features/common/CenteredSpinner.tsx";
 import { EmptyState } from "@/features/common/EmptyState.tsx";
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
-import { Spinner } from "@/features/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/features/ui/tabs.tsx";
 import { UserCard } from "@/features/user/components/UserCard.tsx";
-import { UserConnectionsContext } from "@/features/user/providers/userConnectionsContext.tsx";
-import { useContext, useState } from "react";
+import { useMyConnections } from "@/features/user/hooks/useMyConnections.ts";
 
 export function Connections() {
-    const { friends, followed, followers, error, isLoading } = useContext(UserConnectionsContext);
-    const [tab, setTab] = useState("friends");
+    const { friends, followed, followers, error, isPending } = useMyConnections();
 
     if (error) {
         return <QueryErrorBox message="Failed to load connections" />;
     }
 
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center p-8">
-                <Spinner className="size-8" />
-            </div>
-        );
+    if (isPending) {
+        return <CenteredSpinner />;
     }
 
     return (
-        <Tabs value={tab} onValueChange={setTab} className="flex flex-col">
+        <Tabs defaultValue="friends" className="flex flex-col">
             <div className="flex items-center gap-2 border-b border-border px-6 py-4">
                 <TabsList className="rounded-sm">
                     <TabsTrigger value="friends">Friends</TabsTrigger>

@@ -1,54 +1,51 @@
-import { CollectionSong } from "@/features/collections/types.ts";
+import { CollectionSong, CollectionType } from "@/features/collections/types.ts";
+import { ActionButtonSize } from "@/features/common/types.ts";
 import { SongAddToLikedButton } from "@/features/songs/components/SongAddToLikedButton.tsx";
-import { SongAddToQueueButton } from "@/features/songs/components/SongAddToQueueButton.tsx";
+import { SongCommentsButton } from "@/features/songs/components/SongCommentsButton.tsx";
 import { SongMenuButton } from "@/features/songs/components/SongMenuButton.tsx";
 import { SongPlayButton } from "@/features/songs/components/SongPlayButton.tsx";
 import { cn } from "@/lib/utils.ts";
+import { ReactNode } from "react";
 
-export const songButtonProps = {
-    compact: { size: 28, padding: "p-1", gap: "gap-1", iconSize: "text-lg" },
-    normal: { size: 40, padding: "p-2", gap: "gap-2", iconSize: "text-xl" },
-} as const;
+const GAP_BY_SIZE: Record<ActionButtonSize, string> = { sm: "gap-1", md: "gap-2" };
 
 type DefaultSongActionsProps = {
     collectionSong: CollectionSong;
-    size?: "compact" | "normal";
-    showRemoveFromPlaylist?: boolean;
+    size?: ActionButtonSize;
+    playButton?: ReactNode;
+    commentsButton?: ReactNode;
+    showComments?: boolean;
+    removableFrom?: CollectionType;
     showAddToLiked?: boolean;
+    onRemoveFromQueue?: () => void;
 };
 
 export function DefaultSongActions({
     collectionSong,
-    size = "normal",
-    showRemoveFromPlaylist = false,
+    size = "md",
+    playButton,
+    commentsButton,
+    showComments = true,
+    removableFrom,
     showAddToLiked = true,
+    onRemoveFromQueue,
 }: DefaultSongActionsProps) {
-    const btn = songButtonProps[size];
     return (
-        <div className={cn("flex items-center", btn.gap)}>
-            <SongPlayButton
-                collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-            />
-            {showAddToLiked && (
-                <SongAddToLikedButton
-                    collectionSong={collectionSong}
-                    size={btn.size}
-                    className={btn.padding}
-                />
-            )}
-            <SongAddToQueueButton
-                collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-            />
+        <div className={cn("flex items-center", GAP_BY_SIZE[size])}>
+            {playButton ?? <SongPlayButton collectionSong={collectionSong} size={size} />}
+            {showAddToLiked && <SongAddToLikedButton collectionSong={collectionSong} size={size} />}
+            {showComments &&
+                (commentsButton ?? (
+                    <SongCommentsButton
+                        to={`/songs/${collectionSong.song.uuid}/comments`}
+                        size={size}
+                    />
+                ))}
             <SongMenuButton
                 collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-                iconSize={btn.iconSize}
-                showRemoveFromPlaylist={showRemoveFromPlaylist}
+                size={size}
+                removableFrom={removableFrom}
+                onRemoveFromQueue={onRemoveFromQueue}
             />
         </div>
     );

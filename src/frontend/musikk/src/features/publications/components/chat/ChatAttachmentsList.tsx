@@ -1,7 +1,5 @@
-import { useInfiniteFlat } from "@/api/hooks.ts";
 import { UUID } from "@/api/types.ts";
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
-import { Collection, CollectionSong } from "@/features/collections/types.ts";
 import { EmptyState } from "@/features/common/EmptyState.tsx";
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
 import { useChatAttachments } from "@/features/publications/api/queries.ts";
@@ -11,8 +9,7 @@ import { UserAttachmentRow } from "@/features/publications/components/chat/UserA
 import { Attachment } from "@/features/publications/types.ts";
 import { Button } from "@/features/ui/button.tsx";
 import { ScrollArea } from "@/features/ui/scroll-area.tsx";
-import { Spinner } from "@/features/ui/spinner";
-import { BaseUser } from "@/features/user/types.ts";
+import { Spinner } from "@/features/ui/spinner.tsx";
 
 type ChatAttachmentsListProps = {
     chatUUID: UUID;
@@ -20,15 +17,17 @@ type ChatAttachmentsListProps = {
 
 export function ChatAttachmentsList({ chatUUID }: ChatAttachmentsListProps) {
     const userUUID = useUserUUID();
-    const query = useChatAttachments(userUUID, chatUUID);
     const {
-        itemsFlat: attachments,
+        data: attachments,
+        isPending,
+        error,
+        refetch,
         hasNextPage,
         isFetchingNextPage,
         fetchNextPage,
-    } = useInfiniteFlat(query, false);
+    } = useChatAttachments(userUUID, chatUUID);
 
-    if (query.isPending) {
+    if (isPending) {
         return (
             <div className="flex justify-center py-4">
                 <Spinner className="size-6" />
@@ -36,12 +35,9 @@ export function ChatAttachmentsList({ chatUUID }: ChatAttachmentsListProps) {
         );
     }
 
-    if (query.error) {
+    if (error) {
         return (
-            <QueryErrorBox
-                message="Failed to load attachments"
-                onRetry={() => void query.refetch()}
-            />
+            <QueryErrorBox message="Failed to load attachments" onRetry={() => void refetch()} />
         );
     }
 
@@ -79,10 +75,10 @@ export function ChatAttachmentsList({ chatUUID }: ChatAttachmentsListProps) {
 function ChatAttachmentItem({ attachment }: { attachment: Attachment }) {
     switch (attachment.type) {
         case "song":
-            return <SongAttachmentRow song={attachment.obj as CollectionSong} />;
+            return <SongAttachmentRow song={attachment.obj} />;
         case "collection":
-            return <CollectionAttachmentRow collection={attachment.obj as Collection} />;
+            return <CollectionAttachmentRow collection={attachment.obj} />;
         case "user":
-            return <UserAttachmentRow user={attachment.obj as BaseUser} />;
+            return <UserAttachmentRow user={attachment.obj} />;
     }
 }

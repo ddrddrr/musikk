@@ -1,9 +1,8 @@
 import { ChevronDown } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
-import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
 import { ChatAttachmentsList } from "@/features/publications/components/chat/ChatAttachmentsList.tsx";
-import { useChatImage } from "@/features/publications/hooks/useChatImage.ts";
+import { useChatDisplay } from "@/features/publications/hooks/useChatDisplay.ts";
 import { Chat } from "@/features/publications/types.ts";
 import { Button } from "@/features/ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/features/ui/popover.tsx";
@@ -17,28 +16,24 @@ interface ChatHeaderProps {
 }
 
 export function ChatHeader({ chat }: ChatHeaderProps) {
-    const currentUserUUID = useUserUUID();
-    const navigate = useNavigate();
-    const otherMember = chat.is_direct
-        ? chat.members.find((m) => m.uuid !== currentUserUUID)
-        : undefined;
-    const { chatImg, chatImgAlt } = useChatImage(chat);
+    const { otherMember, title, image } = useChatDisplay(chat);
 
     return (
-        <div className="flex gap-x-4 border-b-2 border-foreground bg-muted p-4">
+        <div className="flex border-b-2 border-foreground bg-muted p-3">
             <Popover>
-                <PopoverTrigger asChild>
-                    <button
-                        type="button"
-                        aria-label="Show chat info and attachments"
-                        className="relative rounded-full transition hover:ring-2 hover:ring-foreground"
-                    >
-                        <UserAvatar src={chatImg} alt={chatImgAlt} size="sm" />
-                        <span className="absolute right-0 bottom-0 flex size-4 items-center justify-center rounded-full border border-foreground bg-muted">
-                            <ChevronDown className="size-3 text-foreground" />
-                        </span>
-                    </button>
-                </PopoverTrigger>
+                <h2 className="min-w-0">
+                    <PopoverTrigger asChild>
+                        <Button
+                            variant="ghost"
+                            size="fit"
+                            className="max-w-full gap-3 px-1 text-lg font-bold text-foreground"
+                        >
+                            <UserAvatar src={image} alt="" size="sm" />
+                            <span className="truncate">{title}</span>
+                            <ChevronDown className="size-4 shrink-0" />
+                        </Button>
+                    </PopoverTrigger>
+                </h2>
 
                 <PopoverContent align="start" className="w-64">
                     <Tabs defaultValue={chat.is_direct ? "info" : "members"}>
@@ -63,9 +58,11 @@ export function ChatHeader({ chat }: ChatHeaderProps) {
                                         variant="link"
                                         size="fit"
                                         className="text-sm font-semibold"
-                                        onClick={() => void navigate(`/users/${otherMember.uuid}`)}
+                                        asChild
                                     >
-                                        {otherMember.display_name}
+                                        <Link to={`/users/${otherMember.uuid}`}>
+                                            {otherMember.display_name}
+                                        </Link>
                                     </Button>
                                     {otherMember.bio && (
                                         <div className="max-h-20 overflow-y-auto text-sm text-muted-foreground">
@@ -98,9 +95,6 @@ export function ChatHeader({ chat }: ChatHeaderProps) {
                     </Tabs>
                 </PopoverContent>
             </Popover>
-            <div>
-                <h2 className="text-lg font-bold">{chat.title}</h2>
-            </div>
         </div>
     );
 }

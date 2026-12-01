@@ -1,33 +1,23 @@
 import { CollectionCard } from "@/features/collections/components/CollectionCard.tsx";
-import { ColletionCreateButton } from "@/features/collections/components/ColletionCreateButton.tsx";
+import { CollectionCreateButton } from "@/features/collections/components/CollectionCreateButton.tsx";
 import { EmptyState } from "@/features/common/EmptyState.tsx";
 import { useUserLibrary } from "@/features/user/hooks/useUserLibrary.ts";
 import { useMemo } from "react";
 
 export function LeftColumn() {
     const { data } = useUserLibrary();
-    const { liked_songs, history, created_collections, liked_collections } = data ?? {};
 
     const collections = useMemo(() => {
-        const created = Array.isArray(created_collections) ? created_collections : [];
-        const liked = Array.isArray(liked_collections) ? liked_collections : [];
-        let all = [...created, ...liked];
-
-        if (history != null) {
-            all = [history, ...all];
-        }
-        if (liked_songs != null) {
-            all = [liked_songs, ...all];
-        }
-
-        return all;
-    }, [liked_songs, history, created_collections, liked_collections]);
+        if (!data) return [];
+        const { liked_songs, history, created_collections, liked_collections } = data;
+        return [liked_songs, history, ...created_collections, ...liked_collections];
+    }, [data]);
 
     return (
         <div className="flex w-1/5 flex-col overflow-y-auto bg-brand p-4 pb-40">
             <div className="mb-4 flex items-center justify-center gap-3">
                 <h2 className="text-xl font-bold text-brand-foreground">Your stuff</h2>
-                <ColletionCreateButton />
+                <CollectionCreateButton />
             </div>
             {collections.length === 0 && (
                 <div className="flex flex-1 items-center justify-center">
@@ -38,10 +28,11 @@ export function LeftColumn() {
                 </div>
             )}
             {collections.length > 0 && (
+                // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari VoiceOver drops the list role when list-style is none
                 <ul className="flex flex-col items-center gap-6" role="list">
                     {collections.map((collection) => (
                         <li key={collection.uuid}>
-                            <CollectionCard collection={collection} size="big" />
+                            <CollectionCard collection={collection} size="lg" />
                         </li>
                     ))}
                 </ul>

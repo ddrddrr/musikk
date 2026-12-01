@@ -1,13 +1,17 @@
 import logging
 import shutil
-import tempfile
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from utils.storage import delete_django_storage_dir
 
-from streaming.audio.exceptions import AudioProcessingPipelineError
+from streaming.audio.exceptions import (
+    AudioProcessingPipelineError,
+    ProcessingTimeoutError,
+)
+from streaming.audio.ffmpeg_conf.converters import ConvertedFile
 from streaming.audio.ffmpeg_conf.ffmpeg_wrapper import FFMPEGFull, FFMPEGWrapper
 from streaming.audio.normalization import build_normalization_filters
 from streaming.audio.probes import (
@@ -27,16 +31,34 @@ logger = logging.getLogger(__name__)
 class ProcessingContext:
     """
     Holds state shared between pipeline steps.
+
+    `deadline` is a `time.monotonic()` value. Every subprocess gets the time
+    left until it as its timeout, so the whole pipeline has one time budget
+    instead of a sum of fixed per-step timeouts.
     """
 
     orig_audio_file_path: str
     intermediate_dir: str
     final_dir: str
     audio_info: AudioStreamInfo
-    converted_paths: list[str] = field(default_factory=list)
+    deadline: float | None = None
+    converted_files: list[ConvertedFile] = field(default_factory=list)
     song_repr: SongRepresentation | None = None
     loudness_lufs: float | None = None
     true_peak_dbtp: float | None = None
+
+    def remaining_seconds(self) -> float | None:
+        """
+        Returns None when there is no deadline, so the subprocess runs
+        without a timeout. Raises once the budget is used up, because a
+        subprocess started then would only be killed right away.
+        """
+        if self.deadline is None:
+            return None
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise ProcessingTimeoutError("The processing time budget is used up")
+        return remaining
 
 
 class Step(ABC):
@@ -66,10 +88,11 @@ class FFmpegStep(Step):
                 output_dir=ctx.intermediate_dir,
                 audio_info=ctx.audio_info,
                 filters=filters,
+                timeout=ctx.remaining_seconds(),
             )
             if not converted:
                 raise AudioProcessingPipelineError("FFmpeg step produced no outputs")
-            ctx.converted_paths = converted
+            ctx.converted_files = converted
 
             logger.debug(f"FFmpeg conversion completed: {len(converted)} files")
         except Exception:
@@ -85,27 +108,34 @@ class LoudnessMeasurementStep(Step):
     """
     Measures track's loudness in LUFS and dBTP.
 
-    Supports only mono or stereo tracks.
-    As a consequence should be ran after the conversion of the user
-    input to internal representation (since user input can have multiple channels).
-    Can be ran only on one representation of the file (preferrably lossless), since
-    after FFmpeg conversion LUFS/dBTP do not vary much from codec to codec.
+    Should be run after the conversion of the user input to internal
+    representation (since user input can have more channels than the stereo
+    mix that Users hear).
+    Can be run only on one representation of the file (lossless, otherwise the
+    AAC with the highest bitrate), since after FFmpeg conversion LUFS does not
+    vary much from codec to codec. dBTP can differ for low bitrates (e.g.
+    HE-AACv2), which is why the highest bitrate is preferred.
     """
 
     def process(self, ctx: ProcessingContext) -> None:
         try:
-            target = next(
-                # TODO: flac is hardcoded here now and requires the knowledge of codecs used
-                # by the ffmpeg step, the fallback to first defined is not ideal; improve
-                (p for p in ctx.converted_paths if Path(p).name.startswith("flac-")),
-                ctx.converted_paths[0],
+            target = self._highest_bitrate_file(ctx.converted_files)
+            lufs, peak = get_audio_loudness(
+                target.path, timeout=ctx.remaining_seconds()
             )
-            lufs, peak = get_audio_loudness(target)
             ctx.loudness_lufs = lufs
             ctx.true_peak_dbtp = peak
         except Exception:
             logger.exception("Loudness measurement failed")
             raise
+
+    @staticmethod
+    def _highest_bitrate_file(files: list[ConvertedFile]) -> ConvertedFile:
+        """The lower the bitrate, the bigger the alterations in the audio info, so we get the highest bitrate file."""
+        for file in files:
+            if file.converter.lossless:
+                return file
+        return max(files, key=lambda file: file.converter.bitrate or 0)
 
 
 class ShakaPackagerStep(Step):
@@ -113,19 +143,20 @@ class ShakaPackagerStep(Step):
         self.wrapper = shaka_wrapper
 
     def process(self, ctx: ProcessingContext) -> None:
-        if not ctx.converted_paths:
+        if not ctx.converted_files:
             raise AudioProcessingPipelineError(
                 "No converted files available for packaging"
             )
 
         try:
             logger.debug(
-                f"Starting Shaka Packager with {len(ctx.converted_paths)} input files"
+                f"Starting Shaka Packager with {len(ctx.converted_files)} input files"
             )
 
             song_repr = self.wrapper.package_audio_files(
-                local_input_paths=[Path(p) for p in ctx.converted_paths],
+                local_input_paths=[Path(f.path) for f in ctx.converted_files],
                 storage_dir=ctx.final_dir,
+                timeout=ctx.remaining_seconds(),
             )
             ctx.song_repr = song_repr
 
@@ -158,16 +189,24 @@ class ProcessingPipeline:
 
     def run(
         self,
-        source: str,
+        source: str | Path,
         final_storage_dir: str,
         audio_info: AudioStreamInfo,
+        work_dir: str | Path,
+        deadline: float | None = None,
     ) -> ProcessingResult:
-        intermediate_dir = tempfile.mkdtemp()
+        """
+        The caller owns `work_dir`, so the intermediate files stay on the
+        upload volume next to the source, and the caller can delete
+        everything of one track in one place.
+        """
+        Path(work_dir).mkdir(parents=True, exist_ok=True)
         ctx = ProcessingContext(
-            orig_audio_file_path=source,
+            orig_audio_file_path=str(source),
             final_dir=str(final_storage_dir),
-            intermediate_dir=intermediate_dir,
+            intermediate_dir=str(work_dir),
             audio_info=audio_info,
+            deadline=deadline,
         )
 
         executed: list[Step] = []

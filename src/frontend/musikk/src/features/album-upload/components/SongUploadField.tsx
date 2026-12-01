@@ -1,4 +1,4 @@
-import { AudioField } from "@/features/common/AudioField";
+import { AudioField } from "@/features/common/AudioField.tsx";
 import { ImageField } from "@/features/common/ImageField.tsx";
 import { FormControl, FormField, FormItem, FormLabel } from "@/features/ui/form.tsx";
 import { Input } from "@/features/ui/input.tsx";
@@ -24,15 +24,6 @@ export function SongUploadField({ songIndex }: SongUploadProps) {
 
             <ImageField name={`songs.${songIndex}.image`} />
             <AudioField name={`songs.${songIndex}.audio`} />
-
-            <FormField
-                name={`songs.${songIndex}.operationID`}
-                render={({ field }) => <input type="hidden" {...field} />}
-            />
-            <FormField
-                name={`songs.${songIndex}.uuid`}
-                render={({ field }) => <input type="hidden" {...field} />}
-            />
         </div>
     );
 }

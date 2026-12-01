@@ -1,8 +1,8 @@
 import {
-    PlaybackSeekPayload,
+    PlaybackSetPayload,
     PlaybackSnapshotPayload,
 } from "@/features/playback/ws/playbackPayload.ts";
-import { AudioPlayerController } from "@/features/player/AudioPlayerController.ts";
+import { AudioPlayerController } from "@/features/player/controller/AudioPlayerController.ts";
 import { useWSClient } from "@/hooks/useWSClient.ts";
 import { useEffect } from "react";
 
@@ -17,12 +17,12 @@ export function useSubscribePlaybackEvents(controller: AudioPlayerController): v
                 controller.applyServerSnapshot(payload);
             },
         );
-        const unsubSeek = ws.subscribe("playback.seek", (payload: PlaybackSeekPayload) => {
-            controller.applyServerSeek(payload);
+        const unsubSet = ws.subscribe("playback.set", (payload: PlaybackSetPayload) => {
+            controller.applyCommand(payload);
         });
         return () => {
             unsubSnapshot();
-            unsubSeek();
+            unsubSet();
         };
     }, [ws, controller]);
 }

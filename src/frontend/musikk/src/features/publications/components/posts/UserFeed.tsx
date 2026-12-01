@@ -1,25 +1,34 @@
 import { UUID } from "@/api/types.ts";
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
+import { CenteredSpinner } from "@/features/common/CenteredSpinner.tsx";
 import { EmptyState } from "@/features/common/EmptyState.tsx";
+import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
+import { useFeedPosts } from "@/features/publications/api/queries.ts";
 import { LoadNewerButton } from "@/features/publications/components/LoadNewerButton.tsx";
 import { LoadOlderButton } from "@/features/publications/components/LoadOlderButton.tsx";
 import { PostForm } from "@/features/publications/components/posts/PostForm.tsx";
 import { PostTree } from "@/features/publications/components/posts/PostTree.tsx";
 import { useNewFeedPosts } from "@/features/publications/hooks/useNewFeedPosts.ts";
-import { useFeedPostsFlat } from "@/features/publications/hooks/usePublicationsInfiniteFlat.ts";
 import { Card, CardContent } from "@/features/ui/card.tsx";
 
 export function UserFeed({ userUUID }: { userUUID: UUID }) {
-    const { error, isPending, publicationsFlat, hasNextPage, isFetchingNextPage, fetchNextPage } =
-        useFeedPostsFlat(userUUID, false);
+    const {
+        error,
+        isPending,
+        refetch,
+        data: posts,
+        hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage,
+    } = useFeedPosts(userUUID);
     const currUserUUID = useUserUUID();
-    const { hasNewPosts, refresh } = useNewFeedPosts(userUUID, publicationsFlat?.[0]?.uuid);
+    const { hasNewPosts, refresh } = useNewFeedPosts(userUUID, posts?.[0]?.uuid);
 
     if (error) {
-        return <div className="text-center text-destructive">Failed to load posts.</div>;
+        return <QueryErrorBox message="Failed to load posts" onRetry={() => void refetch()} />;
     }
 
-    if (isPending) return null;
+    if (isPending) return <CenteredSpinner />;
 
     return (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -34,8 +43,8 @@ export function UserFeed({ userUUID }: { userUUID: UUID }) {
             <div className="flex justify-center py-4">
                 <LoadNewerButton hasNewerPosts={hasNewPosts} onLoadNewer={refresh} />
             </div>
-            {!publicationsFlat?.length && <EmptyState message="No posts yet" />}
-            {publicationsFlat?.map((post) => (
+            {!posts?.length && <EmptyState message="No posts yet" />}
+            {posts?.map((post) => (
                 <PostTree key={post.uuid} publication={post} feedUserUUID={userUUID} />
             ))}
             <div className="flex justify-center py-4">

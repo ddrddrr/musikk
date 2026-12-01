@@ -1,11 +1,16 @@
-import dataclasses
-import tempfile
-from pathlib import Path
+from functools import partial
+from uuid import UUID, uuid7
 
-from django.conf import settings
-from django.db import transaction
+from base.openapi import NO_CONTENT_SCHEMA
+from django.db import IntegrityError, transaction
+from drf_spectacular.utils import (
+    PolymorphicProxySerializer,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from musikk.pagination import BaseLimitOffsetPagination
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import (
     ListCreateAPIView,
@@ -27,9 +32,14 @@ from streaming.api.v1.serializers.collections import (
     CollectionUpdateSerializer,
     collection_optimizations,
 )
-from streaming.audio.tasks import convert_audio
+from streaming.api.v1.serializers.songs import (
+    AlbumTrackCreateSerializer,
+    AlbumTrackSerializer,
+    AlbumTrackUploadSerializer,
+)
+from streaming.audio.tasks import create_song_conversion_task
+from streaming.audio.upload_files import delete_track_dir, move_upload_to_track_dir
 from streaming.audio.validators import validate_audio
-from streaming.managers.upload_manager import UploadManager
 from streaming.models.collections import Collection, CollectionType
 from streaming.models.songs import BaseSong, CollectionSong
 from streaming.permissions import (
@@ -41,9 +51,7 @@ from streaming.ws.events import ServerEvent
 
 
 class CollectionListCreateView(ListCreateAPIView):
-    queryset = Collection.objects.filter(private=False, draft=False).order_by(
-        "-date_added"
-    )
+    queryset = Collection.objects.public().published().order_by("-date_added")
     filterset_class = CollectionFilter
     pagination_class = BaseLimitOffsetPagination
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -80,6 +88,17 @@ class CollectionListCreateView(ListCreateAPIView):
 class UserLibraryView(APIView):
     serializer_class = CollectionSerializerBasic
 
+    @extend_schema(
+        responses=inline_serializer(
+            name="UserLibrary",
+            fields={
+                "history": CollectionSerializerBasic(),
+                "liked_songs": CollectionSerializerBasic(),
+                "created_collections": CollectionSerializerBasic(many=True),
+                "liked_collections": CollectionSerializerBasic(many=True),
+            },
+        )
+    )
     def get(self, request, *args, **kwargs):
         profile = request.user.streamingprofile
         ctx = {"request": request}
@@ -117,6 +136,7 @@ class CollectionRetrieveView(APIView):
             return [IsCollecitonAuthor()]
         return [IsPublicOrCollectionAuthor()]
 
+    @extend_schema(responses=CollectionSerializerBasic)
     def get(self, request, *args, **kwargs):
         collection = get_object_or_404(
             Collection.objects.published(), uuid=kwargs["uuid"]
@@ -125,22 +145,26 @@ class CollectionRetrieveView(APIView):
         data = CollectionSerializerBasic(collection, context={"request": request}).data
         return Response(status=status.HTTP_200_OK, data=data)
 
+    @NO_CONTENT_SCHEMA
     def delete(self, request, *args, **kwargs):
         collection = get_object_or_404(Collection, uuid=kwargs["uuid"])
         self.check_object_permissions(request, collection)
 
-        # TODO: albums should be as well, but we need song handling
-        if collection.type != CollectionType.PLAYLIST:
-            raise ValidationError("Only playlists can be deleted.")
+        if collection.type not in (CollectionType.PLAYLIST, CollectionType.ALBUM):
+            raise ValidationError("Only playlists and albums can be deleted.")
 
         collection.delete()
-        send_ws_event(
-            user_group(request.user.uuid),
-            ServerEvent.LIBRARY_CHANGED,
-        )
+        group = user_group(request.user.uuid)
+        send_ws_event(group, ServerEvent.LIBRARY_CHANGED)
+        if collection.type == CollectionType.ALBUM:
+            _send_songs_deleted_events(group)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema_view(
+    put=extend_schema(responses=CollectionSerializerDetailed),
+    patch=extend_schema(responses=CollectionSerializerDetailed),
+)
 class CollectionRetrieveUpdateView(RetrieveUpdateAPIView):
     lookup_field = "uuid"
     queryset = Collection.objects.all()
@@ -190,6 +214,7 @@ class CollectionRetrieveUpdateView(RetrieveUpdateAPIView):
 class CollectionAddLikedView(APIView):
     permission_classes = [IsPublicOrCollectionAuthor]
 
+    @NO_CONTENT_SCHEMA
     def post(self, request, *args, **kwargs):
         collection_uuid = kwargs["uuid"]
         with transaction.atomic():
@@ -203,6 +228,7 @@ class CollectionAddLikedView(APIView):
         send_ws_event(group, ServerEvent.LIKED_COLLECTIONS_CHANGED)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @NO_CONTENT_SCHEMA
     def delete(self, request, *args, **kwargs):
         collection_uuid = kwargs["uuid"]
         with transaction.atomic():
@@ -217,31 +243,87 @@ class CollectionAddLikedView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class CollectionRemoveSong(APIView):
+class CollectionRemoveSongView(APIView):
     permission_classes = [IsCollecitonAuthor]
 
+    @extend_schema(responses={200: None})
     def delete(self, *args, **kwargs):
         collection_song = get_object_or_404(
-            CollectionSong,
+            CollectionSong.objects.select_related("collection", "song"),
             collection__uuid=kwargs["collection_uuid"],
-            uuid=kwargs["song_uuid"],
+            uuid=kwargs["collection_song_uuid"],
         )
         self.check_object_permissions(self.request, collection_song)
 
-        collection_song.delete()
-        send_ws_event(
-            user_group(self.request.user.uuid),
-            ServerEvent.COLLECTION_CHANGED,
-        )
+        group = user_group(self.request.user.uuid)
+        # an album owns its songs, other collections only link to them
+        if collection_song.collection.type == CollectionType.ALBUM:
+            collection_song.song.delete()
+            _send_songs_deleted_events(group)
+        else:
+            collection_song.delete()
+            send_ws_event(group, ServerEvent.COLLECTION_CHANGED)
+
         return Response(
             status=status.HTTP_200_OK,
         )
 
 
-class CollectionSongCreateView(APIView):
+def _send_songs_deleted_events(group: str) -> None:
+    """
+    A deleted song also leaves the playlists, liked songs and queue of its
+    author, so the author's frontend has to fetch all of them again. Other
+    users get no event and see the song until their next fetch.
+    """
+    send_ws_event(group, ServerEvent.COLLECTION_CHANGED)
+    send_ws_event(group, ServerEvent.LIKED_SONGS_CHANGED)
+    send_ws_event(group, ServerEvent.QUEUE_CHANGED)
+
+
+class CollectionSongListCreateView(APIView):
     permission_classes = [IsCollecitonAuthor]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(responses=AlbumTrackSerializer(many=True))
+    def get(self, request, *args, **kwargs):
+        album = get_object_or_404(
+            Collection, uuid=kwargs["collection_uuid"], type=CollectionType.ALBUM
+        )
+        self.check_object_permissions(request, album)
+
+        tracks = (
+            CollectionSong.objects.filter(collection=album)
+            .select_related("song")
+            .order_by("position")
+        )
+        return Response(AlbumTrackSerializer(tracks, many=True).data)
+
+    @extend_schema(
+        description="Albums take a track upload and answer with the track. "
+        "Other collections take an existing song and answer with the new link.",
+        request=PolymorphicProxySerializer(
+            component_name="CollectionSongCreate",
+            serializers=[
+                AlbumTrackCreateSerializer,
+                inline_serializer(
+                    name="PlaylistSongCreate",
+                    fields={"song_uuid": serializers.UUIDField()},
+                ),
+            ],
+            resource_type_field_name=None,
+        ),
+        responses={
+            200: AlbumTrackSerializer,
+            201: inline_serializer(
+                name="CollectionSongCreated",
+                fields={
+                    "song_uuid": serializers.UUIDField(),
+                    "collection_song_uuid": serializers.UUIDField(),
+                },
+            ),
+            202: AlbumTrackSerializer,
+        },
+    )
     def post(self, request, *args, **kwargs):
         collection = get_object_or_404(Collection, uuid=kwargs["collection_uuid"])
         self.check_object_permissions(request, collection)
@@ -250,8 +332,11 @@ class CollectionSongCreateView(APIView):
         if collection.type == CollectionType.ALBUM:
             return self._create_album_song(request, collection)
 
-        song_uuid = request.data.get("song_uuid")
-        base_song_inst = get_object_or_404(BaseSong, uuid=song_uuid)
+        # a playlist can be public, so it holds only songs that every user can see
+        base_song_inst = get_object_or_404(
+            BaseSong.objects.published().in_public_published_album(),
+            uuid=request.data.get("song_uuid"),
+        )
         collection_song_inst = CollectionSong.objects.create(
             collection=collection, song=base_song_inst
         )
@@ -267,80 +352,82 @@ class CollectionSongCreateView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
-    def _create_album_song(self, request, collection):
-        if not request.data.get("operation_id"):
-            return Response(
-                data={"detail": "Can not upload a Song without an `operation_id`"},
-                status=status.HTTP_400_BAD_REQUEST,
+    def _create_album_song(self, request, collection: Collection) -> Response:
+        if not collection.draft:
+            raise ValidationError(
+                "Songs can only be created for an album that is a draft."
             )
 
-        audio = request.data.get("audio")
-        if not audio:
-            return Response(
-                data={"detail": "An audio file is required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        upload = AlbumTrackUploadSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        operation_id = upload.validated_data["operation_id"]
 
-        upload_tmp_dir = Path(settings.UPLOAD_TMP_DIR)
-        upload_tmp_dir.mkdir(parents=True, exist_ok=True)
+        if existing := _find_album_song(collection, operation_id):
+            return Response(AlbumTrackSerializer(existing).data, status.HTTP_200_OK)
 
-        with tempfile.NamedTemporaryFile(dir=upload_tmp_dir, delete=False) as tmp:
-            for chunk in audio.chunks():
-                tmp.write(chunk)
-            temp_path = tmp.name
-
-        try:
-            audio_info = validate_audio(temp_path)
-        except Exception:
-            Path(temp_path).unlink(missing_ok=True)
-            raise
-
-        serializer = BaseSongCreateSerializer(
+        song_serializer = BaseSongCreateSerializer(
             data=request.data, context={"request": request}
         )
-        serializer.is_valid(raise_exception=True)
+        song_serializer.is_valid(raise_exception=True)
 
-        base_song_inst = serializer.save()
-        collection_song_inst = CollectionSong.objects.create(
-            collection=collection, song=base_song_inst
-        )
-
-        UploadManager(song_uuid=base_song_inst.uuid).set_status("queued")
+        audio = upload.validated_data["audio"]
+        song_uuid = uuid7()
         try:
-            convert_audio.apply_async(
-                kwargs={
-                    "file_path": temp_path,
-                    "song_uuid": str(base_song_inst.uuid),
-                    "initiator_uuid": str(request.user.uuid),
-                    "operation_id": request.data["operation_id"],
-                    "audio_info": dataclasses.asdict(audio_info),
-                }
+            source = move_upload_to_track_dir(
+                audio.temporary_file_path(), song_uuid, audio.name
             )
+            audio_info = validate_audio(source)
+            with transaction.atomic():
+                song = song_serializer.save(uuid=song_uuid)
+                collection_song = CollectionSong.objects.create(
+                    collection=collection,
+                    song=song,
+                    operation_id=operation_id,
+                    position=upload.validated_data["position"],
+                )
+                transaction.on_commit(
+                    partial(
+                        create_song_conversion_task,
+                        song_uuid,
+                        request.user.uuid,
+                        audio_info,
+                    )
+                )
+        except IntegrityError:
+            delete_track_dir(song_uuid)
+            existing = _find_album_song(collection, operation_id)
+            if existing is None:
+                raise
+            return Response(AlbumTrackSerializer(existing).data, status.HTTP_200_OK)
         except Exception:
-            Path(temp_path).unlink(missing_ok=True)
+            delete_track_dir(song_uuid)
             raise
+
+        collection_song.song.refresh_from_db(fields=["status", "status_detail"])
         return Response(
-            data={
-                "song_uuid": str(base_song_inst.uuid),
-                "collection_song_uuid": str(collection_song_inst.uuid),
-            },
-            status=status.HTTP_202_ACCEPTED,
+            AlbumTrackSerializer(collection_song).data, status.HTTP_202_ACCEPTED
         )
+
+
+def _find_album_song(
+    collection: Collection, operation_id: UUID
+) -> CollectionSong | None:
+    return (
+        CollectionSong.objects.select_related("song")
+        .filter(collection=collection, operation_id=operation_id)
+        .first()
+    )
 
 
 class AlbumBySongView(APIView):
     permission_classes = [IsPublicOrCollectionAuthor]
 
+    @extend_schema(responses=CollectionSerializerBasic)
     def get(self, request, *args, **kwargs):
-        collection_song = get_object_or_404(
-            CollectionSong.objects.select_related("song"),
-            uuid=kwargs["uuid"],
-        )
-
         album = get_object_or_404(
             Collection.objects.published(),
             type=CollectionType.ALBUM,
-            base_songs=collection_song.song,
+            base_songs__uuid=kwargs["song_uuid"],
         )
         self.check_object_permissions(request, album)
 

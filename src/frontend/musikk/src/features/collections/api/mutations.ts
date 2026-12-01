@@ -1,33 +1,79 @@
 import { api_client } from "@/api/axiosConf.ts";
-import { UUID } from "@/api/types.ts";
+import { getErrorDetail } from "@/api/errorUtils.ts";
+import { ApiSchemas, UUID } from "@/api/types.ts";
 import { CollectionURLs } from "@/features/collections/api/endpoints.ts";
-import { Collection } from "@/features/collections/types.ts";
+import { collectionKeys } from "@/features/collections/api/queryKeys.ts";
+import { CollectionDetailed, CreatedCollection } from "@/features/collections/types.ts";
+import { songKeys } from "@/features/songs/api/queryKeys.ts";
+import { userKeys } from "@/features/user/api/queryKeys.ts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-interface ICollectionAddToLikedParams {
+interface CollectionAddToLikedParams {
     collectionUUID: UUID;
 }
 
-export async function collectionAddToLiked({
-    collectionUUID,
-}: ICollectionAddToLikedParams): Promise<void> {
-    await api_client.post(CollectionURLs.collectionAddToLiked(collectionUUID));
+async function collectionAddToLiked({ collectionUUID }: CollectionAddToLikedParams): Promise<void> {
+    await api_client.post<void>(CollectionURLs.collectionAddToLiked(collectionUUID));
 }
 
-export async function collectionRemoveFromLiked({
+async function collectionRemoveFromLiked({
     collectionUUID,
-}: ICollectionAddToLikedParams): Promise<void> {
-    await api_client.delete(CollectionURLs.collectionAddToLiked(collectionUUID));
+}: CollectionAddToLikedParams): Promise<void> {
+    await api_client.delete<void>(CollectionURLs.collectionAddToLiked(collectionUUID));
 }
 
-interface ICollectionDeleteParams {
+export function useLikeCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: collectionAddToLiked,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.likedCollections() });
+            toast.success("Added to liked collections");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to add collection to liked"));
+        },
+    });
+}
+
+export function useUnlikeCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: collectionRemoveFromLiked,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.likedCollections() });
+            toast.success("Removed from liked collections");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to remove collection from liked"));
+        },
+    });
+}
+
+interface CollectionDeleteParams {
     collectionUUID: UUID;
 }
 
-export async function deleteCollection({ collectionUUID }: ICollectionDeleteParams): Promise<void> {
-    await api_client.delete(CollectionURLs.collectionDelete(collectionUUID));
+async function deleteCollection({ collectionUUID }: CollectionDeleteParams): Promise<void> {
+    await api_client.delete<void>(CollectionURLs.collectionDelete(collectionUUID));
 }
 
-interface ICollectionRemoveSongParams {
+export function useDeleteCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: deleteCollection,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.libraries() });
+            void queryClient.invalidateQueries({ queryKey: collectionKeys.base });
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to delete collection"));
+        },
+    });
+}
+
+interface CollectionRemoveSongParams {
     collectionUUID: UUID;
     songCollectionSongUUID: UUID;
 }
@@ -35,22 +81,67 @@ interface ICollectionRemoveSongParams {
 export async function collectionRemoveSong({
     collectionUUID,
     songCollectionSongUUID,
-}: ICollectionRemoveSongParams) {
-    await api_client.delete(
+}: CollectionRemoveSongParams) {
+    await api_client.delete<void>(
         CollectionURLs.collectionRemoveSong(collectionUUID, songCollectionSongUUID),
     );
 }
 
-export interface IAddToLikedSongsParams {
+export function useRemoveSongFromCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: collectionRemoveSong,
+        onSuccess: (_data, variables) => {
+            void queryClient.invalidateQueries({
+                queryKey: collectionKeys.detail(variables.collectionUUID),
+            });
+            void queryClient.invalidateQueries({ queryKey: songKeys.collectionMemberships() });
+            toast.success("Song removed");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to remove song"));
+        },
+    });
+}
+
+interface AddToLikedSongsParams {
     collectionSongUUID: UUID;
 }
 
-export async function addToLikedSongs({ collectionSongUUID }: IAddToLikedSongsParams) {
-    await api_client.post(CollectionURLs.likedSongsAddSong(collectionSongUUID));
+async function addToLikedSongs({ collectionSongUUID }: AddToLikedSongsParams) {
+    await api_client.post<void>(CollectionURLs.likedSongsAddSong(collectionSongUUID));
 }
 
-export async function removeFromLikedSongs({ collectionSongUUID }: IAddToLikedSongsParams) {
-    await api_client.delete(CollectionURLs.likedSongsAddSong(collectionSongUUID));
+async function removeFromLikedSongs({ collectionSongUUID }: AddToLikedSongsParams) {
+    await api_client.delete<void>(CollectionURLs.likedSongsAddSong(collectionSongUUID));
+}
+
+export function useLikeSong() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: addToLikedSongs,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.likedSongs() });
+            toast.success("Added to liked songs");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to like song"));
+        },
+    });
+}
+
+export function useUnlikeSong() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: removeFromLikedSongs,
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.likedSongs() });
+            toast.success("Removed from liked songs");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to remove from liked songs"));
+        },
+    });
 }
 
 interface CreateCollectionInput {
@@ -63,7 +154,7 @@ interface CreateCollectionInput {
     draft?: boolean;
 }
 
-export async function createCollection(input: CreateCollectionInput): Promise<Collection> {
+async function createCollection(input: CreateCollectionInput): Promise<CreatedCollection> {
     const formData = new FormData();
 
     formData.append("title", input.title);
@@ -76,21 +167,35 @@ export async function createCollection(input: CreateCollectionInput): Promise<Co
 
     input.authors?.forEach((u) => formData.append("authors", String(u)));
 
-    const res = await api_client.post<Collection>(CollectionURLs.collectionCreate, formData);
+    const res = await api_client.post<CreatedCollection>(CollectionURLs.collectionCreate, formData);
     return res.data;
 }
 
-export interface UpdateCollectionInput {
+export function useCreateCollection() {
+    return useMutation({
+        mutationFn: createCollection,
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to create collection"));
+        },
+    });
+}
+
+interface UpdateCollectionInput {
     title?: string;
     description?: string;
     image?: File;
     draft?: boolean;
 }
 
-export async function updateCollection(
-    collectionUUID: UUID,
-    input: UpdateCollectionInput,
-): Promise<Collection> {
+interface UpdateCollectionParams {
+    collectionUUID: UUID;
+    input: UpdateCollectionInput;
+}
+
+async function updateCollection({
+    collectionUUID,
+    input,
+}: UpdateCollectionParams): Promise<CollectionDetailed> {
     const formData = new FormData();
 
     if (input.title !== undefined) formData.append("title", input.title);
@@ -98,11 +203,26 @@ export async function updateCollection(
     if (input.image !== undefined) formData.append("image", input.image);
     if (input.draft !== undefined) formData.append("draft", String(input.draft));
 
-    const res = await api_client.patch<Collection>(
+    const res = await api_client.patch<CollectionDetailed>(
         CollectionURLs.collectionDetail(collectionUUID),
         formData,
     );
     return res.data;
+}
+
+export function useUpdateCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: updateCollection,
+        onSuccess: (collection) => {
+            void queryClient.invalidateQueries({
+                queryKey: collectionKeys.detail(collection.uuid),
+            });
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to update collection"));
+        },
+    });
 }
 
 interface CollectionSongPayload {
@@ -110,12 +230,29 @@ interface CollectionSongPayload {
     songUUID: UUID;
 }
 
-export async function createCollectionSong(payload: CollectionSongPayload) {
+async function createCollectionSong(payload: CollectionSongPayload) {
     const formData = new FormData();
     formData.append("song_uuid", payload.songUUID);
-    const res = await api_client.post<{ song_uuid: UUID; collection_song_uuid: UUID }>(
+    const res = await api_client.post<ApiSchemas["CollectionSongCreated"]>(
         CollectionURLs.collectionSongCreate(payload.collectionUUID),
         formData,
     );
     return res.data;
+}
+
+export function useAddSongToCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: createCollectionSong,
+        onSuccess: (_data, variables) => {
+            void queryClient.invalidateQueries({
+                queryKey: collectionKeys.detail(variables.collectionUUID),
+            });
+            void queryClient.invalidateQueries({ queryKey: songKeys.collectionMemberships() });
+            toast.success("Added to playlist");
+        },
+        onError: (error) => {
+            toast.error(getErrorDetail(error, "Failed to add song to playlist"));
+        },
+    });
 }

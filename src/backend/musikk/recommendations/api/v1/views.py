@@ -1,20 +1,38 @@
-from django.contrib.postgres.search import TrigramSimilarity
+from django.contrib.postgres.search import TrigramSimilarity, TrigramWordSimilarity
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from streaming.api.v1.serializers.collections import CollectionSerializerBasic
 from streaming.api.v1.serializers.songs import CollectionSongRetrieveSerializer
 from streaming.models import BaseSong, Collection
-from streaming.models.collections import CollectionType
 from streaming.models.songs import CollectionSong
 from users.api.v1.serializers import BaseUserSerializer
 from users.models import BaseUser, UserRole
 
-TRIGRAM_SIMILARITY_THRESHOLD = 0.3
+# the default of pg_trgm.word_similarity_threshold. A single letter scores 0.5,
+# so it finds nothing
+SUBSTRING_SIMILARITY_THRESHOLD = 0.6
 MAX_RESULTS = 10
 
 
 class SearchView(APIView):
+    @extend_schema(
+        parameters=[OpenApiParameter("q", str, required=True)],
+        responses={
+            200: inline_serializer(
+                name="SearchResults",
+                fields={
+                    "songs": CollectionSongRetrieveSerializer(many=True),
+                    "albums": CollectionSerializerBasic(many=True),
+                    "playlists": CollectionSerializerBasic(many=True),
+                    "users": BaseUserSerializer(many=True),
+                    "artists": BaseUserSerializer(many=True),
+                },
+            ),
+            204: None,
+        },
+    )
     def get(self, request, *args, **kwargs):
         query = request.query_params.get("q", "").strip()
         if not query:
@@ -23,65 +41,62 @@ class SearchView(APIView):
         data = {
             "songs": self._songs(query),
             "albums": self.search(
-                Collection,
+                Collection.objects.albums().public().published(),
                 query,
                 "title",
                 CollectionSerializerBasic,
-                extra_filters={"type": "album", "private": False, "draft": False},
             ),
             "playlists": self.search(
-                Collection,
+                Collection.objects.playlists().public().published(),
                 query,
                 "title",
                 CollectionSerializerBasic,
-                extra_filters={"type": "playlist", "private": False, "draft": False},
             ),
             "users": self.search(
-                BaseUser,
+                BaseUser.objects.filter(role=UserRole.BASE),
                 query,
                 "display_name",
                 BaseUserSerializer,
-                extra_filters={"role": UserRole.BASE},
             ),
             "artists": self.search(
-                BaseUser,
+                BaseUser.objects.filter(role=UserRole.ARTIST),
                 query,
                 "display_name",
                 BaseUserSerializer,
-                extra_filters={"role": UserRole.ARTIST},
             ),
         }
 
         return Response(data=data, status=status.HTTP_200_OK)
 
-    def search(
-        self, model, query, field_name, serializer_class, extra_filters=None
-    ) -> list:
-        qs = model.objects.annotate(similarity=TrigramSimilarity(field_name, query))
-
-        if extra_filters:
-            qs = qs.filter(**extra_filters)
-
-        qs = qs.filter(similarity__gt=TRIGRAM_SIMILARITY_THRESHOLD).order_by(
-            "-similarity"
-        )[:MAX_RESULTS]
-
+    def search(self, queryset, query, field_name, serializer_class) -> list:
+        qs = self._ranked(queryset, query, field_name)
         return serializer_class(qs, many=True, context={"request": self.request}).data
 
     def _songs(self, query):
-        matching_songs = (
-            BaseSong.objects.annotate(similarity=TrigramSimilarity("title", query))
-            .filter(similarity__gt=TRIGRAM_SIMILARITY_THRESHOLD)
-            .order_by("-similarity")[:MAX_RESULTS]
+        # ranks the album entries directly, because a second query for the entries
+        # of the matching songs would sort them by their position in the album
+        entries = CollectionSong.objects.filter(
+            collection__in=Collection.objects.albums().public().published(),
+            song__in=BaseSong.objects.published(),
         )
-
-        sc_songs = CollectionSong.objects.filter(
-            collection__type=CollectionType.ALBUM,
-            collection__private=False,
-            collection__draft=False,
-            song__in=matching_songs,
-        )
-
+        qs = self._ranked(entries, query, "song__title")
         return CollectionSongRetrieveSerializer(
-            sc_songs, many=True, context={"request": self.request}
+            qs, many=True, context={"request": self.request}
         ).data
+
+    @staticmethod
+    def _ranked(queryset, query, field_name):
+        """
+        Compares the query with the best matching part of the name, so the start of a
+        word ("lov") finds a long name ("Love Me Tender"). Every name that contains the
+        query gets the same score, so the similarity to the whole name sorts these
+        names, and the names closest to the query come first.
+        """
+        return (
+            queryset.annotate(
+                substring_similarity=TrigramWordSimilarity(query, field_name),
+                whole_name_similarity=TrigramSimilarity(field_name, query),
+            )
+            .filter(substring_similarity__gte=SUBSTRING_SIMILARITY_THRESHOLD)
+            .order_by("-substring_similarity", "-whole_name_similarity")[:MAX_RESULTS]
+        )

@@ -1,6 +1,7 @@
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
 import { type CardSize, cardTitleVariants } from "@/features/common/card-variants.ts";
 import { MediaThumbnail } from "@/features/common/MediaThumbnail.tsx";
+import { StretchedLink } from "@/features/common/StretchedLink.tsx";
 import { Card, CardContent } from "@/features/ui/card.tsx";
 import {
     ContextMenu,
@@ -12,7 +13,6 @@ import { useFollowUser } from "@/features/user/hooks/useFollowUser.ts";
 import { BaseUser } from "@/features/user/types.ts";
 import { cva } from "class-variance-authority";
 import { MoreHorizontal, Smile } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 type UserCardProps = {
     user: BaseUser;
@@ -23,12 +23,12 @@ type UserCardProps = {
 const userCardWidthVariants = cva("", {
     variants: {
         size: {
-            small: "w-24",
-            medium: "w-40",
-            big: "w-44",
+            sm: "w-24",
+            md: "w-40",
+            lg: "w-44",
         },
     },
-    defaultVariants: { size: "medium" },
+    defaultVariants: { size: "md" },
 });
 
 const userCardPaddingVariants = cva(
@@ -36,37 +36,27 @@ const userCardPaddingVariants = cva(
     {
         variants: {
             size: {
-                small: "py-2 px-1",
-                medium: "py-2 px-2",
-                big: "py-3 px-3",
+                sm: "py-2 px-1",
+                md: "py-2 px-2",
+                lg: "py-3 px-3",
             },
         },
-        defaultVariants: { size: "medium" },
+        defaultVariants: { size: "md" },
     },
 );
 
-export function UserCard({ user, size = "medium", onClick }: UserCardProps) {
-    const navigate = useNavigate();
+export function UserCard({ user, size = "md", onClick }: UserCardProps) {
     const myUuid = useUserUUID();
     const { isFollowing, toggleFollow } = useFollowUser(user.uuid);
 
     const { avatar, display_name } = user;
 
-    function handleOnClick(u: BaseUser) {
-        if (onClick) {
-            onClick(u);
-        } else {
-            void navigate(`/users/${u.uuid}`);
-        }
-    }
-
     return (
         <ContextMenu>
             <ContextMenuTrigger asChild>
                 <Card
-                    onClick={() => handleOnClick(user)}
                     variant="panel"
-                    className={userCardWidthVariants({ size, className: "cursor-pointer py-0" })}
+                    className={userCardWidthVariants({ size, className: "relative py-0" })}
                 >
                     <CardContent className="flex flex-col p-0">
                         <MediaThumbnail
@@ -77,15 +67,20 @@ export function UserCard({ user, size = "medium", onClick }: UserCardProps) {
                         />
                         <div className={userCardPaddingVariants({ size })}>
                             <p className={cardTitleVariants({ size, className: "w-full" })}>
-                                {display_name}
+                                <StretchedLink
+                                    to={`/users/${user.uuid}`}
+                                    onClick={onClick && (() => onClick(user))}
+                                >
+                                    {display_name}
+                                </StretchedLink>
                             </p>
                         </div>
                     </CardContent>
                 </Card>
             </ContextMenuTrigger>
-            {!!myUuid && user.uuid !== myUuid && (
+            {user.uuid !== myUuid && (
                 <ContextMenuContent panel="card" className="w-48">
-                    <ContextMenuItem onSelect={toggleFollow}>
+                    <ContextMenuItem onSelect={() => void toggleFollow()}>
                         <MoreHorizontal className="mr-2 size-4" />
                         {isFollowing ? "Unfollow" : "Follow"}
                     </ContextMenuItem>

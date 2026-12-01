@@ -24,7 +24,7 @@ const reactRefreshRecommended = reactRefresh.configs?.vite ?? {
 };
 
 export default tseslint.config(
-    { ignores: ["dist", "eslint.config.js", "vite.config.ts"] },
+    { ignores: ["dist", "eslint.config.js", "vite.config.ts", "src/api/openapi.gen.ts"] },
 
     {
         files: ["src/**/*.{js,jsx,ts,tsx}"],
@@ -44,21 +44,7 @@ export default tseslint.config(
                     extensions: [".js", ".jsx", ".ts", ".tsx"],
                 },
                 alias: {
-                    map: [
-                        ["@", "./src"],
-                        ["@app", "./src/app"],
-                        ["@assets", "./src/assets"],
-                        ["@components", "./src/components"],
-                        ["@config", "./src/config"],
-                        ["@hooks", "./src/hooks"],
-                        ["@locales", "./src/locales"],
-                        ["@pages", "./src/pages"],
-                        ["@reducers", "./src/reducers"],
-                        ["@styles", "./src/styles"],
-                        ["@tests", "./src/tests"],
-                        ["@types", "./src/types"],
-                        ["@utils", "./src/utils"],
-                    ],
+                    map: [["@", "./src"]],
                     extensions: [".ts", ".tsx", ".js", ".jsx", ".json"],
                 },
             },
@@ -79,8 +65,7 @@ export default tseslint.config(
 
     ...reactHooksRecommended,
 
-    // TODO: enable sometime later
-    // jsxA11y.flatConfigs.recommended,
+    jsxA11y.flatConfigs.recommended,
 
     {
         plugins: { import: importPlugin },
@@ -105,6 +90,27 @@ export default tseslint.config(
                     caughtErrorsIgnorePattern: "^_",
                 },
             ],
+            "import/extensions": ["error", "always", { ignorePackages: true }],
+            "no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        {
+                            regex: "^\\.\\.?/",
+                            message: "Use the @/ alias instead of a relative import.",
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+
+    // shadcn generates these files, so they keep its import style
+    {
+        files: ["src/features/ui/**"],
+        rules: {
+            "import/extensions": "off",
+            "no-restricted-imports": "off",
         },
     },
 

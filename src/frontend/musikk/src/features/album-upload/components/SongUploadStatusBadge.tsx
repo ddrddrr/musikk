@@ -1,42 +1,38 @@
-import { Spinner } from "@/features/ui/spinner";
+import { TrackStatus } from "@/features/album-upload/types.ts";
+import { Spinner } from "@/features/ui/spinner.tsx";
+import { OverflowTooltip } from "@/features/ui/tooltip.tsx";
 import { cn } from "@/lib/utils.ts";
-import { SongUploadStatus } from "../types.ts";
 
-function inProgressLabel(status: SongUploadStatus) {
-    if (status === "pending") return "waiting";
-    if (status === "uploading") return "uploading";
-    if (status === "queued") return "queued";
-    if (status === "processing") return "processing";
-    return null;
+type InProgressStatus = Extract<TrackStatus, "queued" | "processing">;
+
+// a Record, so a new backend status is a type error until it gets a style here
+const FINISHED_STATUS_STYLES: Record<Exclude<TrackStatus, InProgressStatus>, string> = {
+    ready: "text-success bg-success/10 border-success/30",
+    failed: "text-destructive bg-destructive/10 border-destructive/30",
+};
+
+function isInProgress(status: TrackStatus): status is InProgressStatus {
+    return status === "queued" || status === "processing";
 }
 
-function statusStyle(status: SongUploadStatus) {
-    if (status === "ready") return "text-success bg-success/10 border-success/30";
-    return "text-destructive bg-destructive/10 border-destructive/30";
+export function SongUploadProgress({ label }: { label: string }) {
+    return (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            <span>{label}</span>
+        </div>
+    );
 }
 
 export function SongUploadStatusBadge({
     status,
     detail,
 }: {
-    status: SongUploadStatus;
+    status: TrackStatus;
     detail?: string;
 }) {
-    if (status === "unknown") return null;
-
-    const label = inProgressLabel(status);
-    if (label !== null) {
-        return (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner />
-                <span>{label}</span>
-                {detail && (
-                    <div className="max-w-[50ch] truncate text-xs text-muted-foreground">
-                        {detail}
-                    </div>
-                )}
-            </div>
-        );
+    if (isInProgress(status)) {
+        return <SongUploadProgress label={status} />;
     }
 
     return (
@@ -44,13 +40,17 @@ export function SongUploadStatusBadge({
             <div
                 className={cn(
                     "inline-flex items-center rounded-sm border px-2.5 py-1 text-xs font-medium",
-                    statusStyle(status),
+                    FINISHED_STATUS_STYLES[status],
                 )}
             >
                 {status}
             </div>
             {detail && (
-                <div className="max-w-[50ch] truncate text-xs text-muted-foreground">{detail}</div>
+                <OverflowTooltip label={detail}>
+                    <div className="max-w-[50ch] truncate text-xs text-muted-foreground">
+                        {detail}
+                    </div>
+                </OverflowTooltip>
             )}
         </div>
     );

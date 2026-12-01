@@ -1,5 +1,5 @@
 import { api_client } from "@/api/axiosConf.ts";
-import { UUID } from "@/api/types.ts";
+import { ApiSchemas, UUID } from "@/api/types.ts";
 import { UserURLs } from "@/features/user/api/endpoints.ts";
 import { userKeys } from "@/features/user/api/queryKeys.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,21 +8,35 @@ interface UserUpdateParams {
     display_name?: string;
     bio?: string;
     avatar?: File;
+    loudness_normalization?: boolean;
 }
 
 export function useMeUpdateMutation() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ display_name, bio, avatar }: UserUpdateParams) => {
+        mutationFn: async ({
+            display_name,
+            bio,
+            avatar,
+            loudness_normalization,
+        }: UserUpdateParams) => {
             const formData = new FormData();
-            if (display_name) formData.append("display_name", display_name);
-            if (bio) formData.append("bio", bio);
-            if (avatar) formData.append("avatar", avatar);
+            if (display_name !== undefined) formData.append("display_name", display_name);
+            if (bio !== undefined) formData.append("bio", bio);
+            if (avatar !== undefined) formData.append("avatar", avatar);
+            if (loudness_normalization !== undefined) {
+                formData.append("loudness_normalization", String(loudness_normalization));
+            }
 
-            return api_client.patch(UserURLs.meUpdate, formData);
+            const res = await api_client.patch<ApiSchemas["MeUpdated"]>(
+                UserURLs.meUpdate,
+                formData,
+            );
+            return res.data;
         },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: userKeys.base });
+        onSuccess: ({ user }) => {
+            void queryClient.invalidateQueries({ queryKey: userKeys.me() });
+            void queryClient.invalidateQueries({ queryKey: userKeys.detail(user.uuid) });
         },
     });
 }
@@ -30,7 +44,7 @@ export function useMeUpdateMutation() {
 export function useFollowUserMutation() {
     return useMutation({
         mutationFn: async (userUUID: UUID) => {
-            return await api_client.post(UserURLs.followUser(userUUID));
+            await api_client.post<void>(UserURLs.followUser(userUUID));
         },
     });
 }
@@ -38,7 +52,7 @@ export function useFollowUserMutation() {
 export function useUnfollowUserMutation() {
     return useMutation({
         mutationFn: async (userUUID: UUID) => {
-            return await api_client.delete(UserURLs.unfollowUser(userUUID));
+            await api_client.delete<void>(UserURLs.unfollowUser(userUUID));
         },
     });
 }

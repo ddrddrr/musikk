@@ -2,6 +2,7 @@ name: musikk
 
 services:
   server:
+    image: musikk-backend
     build:
       context: ./src/backend/
       dockerfile: Dockerfile
@@ -23,7 +24,7 @@ services:
       - django_media:/app/media
       - upload_tmp:/var/uploads_tmp
     healthcheck:
-      test: [ "CMD", "curl", "-fsS", "http://localhost:${DJANGO_PORT}/health/" ]
+      test: [ "CMD", "curl", "-fsS", "http://localhost:8000/health/" ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -42,18 +43,17 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      test: [ "CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 5s
       timeout: 3s
       retries: 10
     networks:
       - main
 
-  celery_worker:
-    build:
-      context: ./src/backend/
-      dockerfile: Dockerfile
-    entrypoint: [ "./start-celery-worker.sh" ]
+  celery_worker_audio:
+    # build is not specified, since backend already built the image
+    image: musikk-backend
+    entrypoint: celery -A musikk worker -l INFO -Q audio
     env_file:
       - .env.prod
     environment:
@@ -61,9 +61,29 @@ services:
       UPLOAD_TMP_DIR: /var/uploads_tmp
     restart: unless-stopped
     depends_on:
+      database:
+        condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - django_media:/app/media
+      - upload_tmp:/var/uploads_tmp
+    networks:
+      - main
+
+  celery_worker_scheduled:
+    image: musikk-backend
+    entrypoint: celery -A musikk worker -l INFO -Q celery --concurrency 2 -B
+    env_file:
+      - .env.prod
+    environment:
+      DJANGO_SETTINGS_MODULE: musikk.settings.prod
+      UPLOAD_TMP_DIR: /var/uploads_tmp
+    restart: unless-stopped
+    depends_on:
       database:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - django_media:/app/media
@@ -73,14 +93,16 @@ services:
 
   redis:
     image: redis:8.0-alpine
-    command: [ "redis-server","--requirepass","${REDIS_PASSWORD}" ]
+    # $$ makes the container read the password from its env_file
+    # with ${}, Compose would take REDIS_PASSWORD from the shell first, which may have a value for example from direnv
+    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\"" ]
     expose:
       - 6379
     env_file:
       - .env.prod
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping" ]
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping" ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -95,8 +117,8 @@ services:
       - .env.prod
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     volumes:
       - ${CADDYFILE:-./src/frontend/Caddyfile.prod}:/etc/caddy/Caddyfile
       - caddy_data:/data
@@ -114,7 +136,6 @@ volumes:
   django_media:
   # mounted at /var rather than /tmp because the volume persists across
   # container restarts and /tmp can be cleared by OS whenever
-  # (we remove temporary files manually via a scheduled task later)
   upload_tmp:
 
 networks:

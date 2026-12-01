@@ -1,97 +1,30 @@
-import { getErrorDetail } from "@/api/errorUtils.ts";
-import { CollectionSong } from "@/features/collections/types.ts";
+import { CenteredSpinner } from "@/features/common/CenteredSpinner.tsx";
 import { EmptyState } from "@/features/common/EmptyState.tsx";
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
-import { PlaybackContext } from "@/features/playback/providers/playbackContext.ts";
-import { QueueItem } from "@/features/song-queue/api/types.ts";
+import { usePlayback } from "@/features/playback/hooks/usePlayback.ts";
+import { useQueueClear, useQueueRemoveItem } from "@/features/song-queue/api/mutations.ts";
+import { useQueue } from "@/features/song-queue/api/queries.ts";
 import { SongQueuePlayButton } from "@/features/song-queue/components/SongQueueContainerPlayButton.tsx";
-import { useQueue, useQueueClear } from "@/features/song-queue/hooks/useQueueAPI.ts";
-import { removeItem } from "@/features/song-queue/mutations.ts";
-import { queueKeys } from "@/features/song-queue/queryKeys.ts";
-import { songButtonProps } from "@/features/songs/components/DefaultSongActions.tsx";
-import { SongAddToLikedButton } from "@/features/songs/components/SongAddToLikedButton.tsx";
-import { SongAddToQueueButton } from "@/features/songs/components/SongAddToQueueButton.tsx";
+import { DefaultSongActions } from "@/features/songs/components/DefaultSongActions.tsx";
 import { SongContainer } from "@/features/songs/components/SongContainer.tsx";
 import { SongContextMenu } from "@/features/songs/components/SongContextMenu.tsx";
 import { SongDisplay } from "@/features/songs/components/SongDisplay.tsx";
-import { SongMenuButton } from "@/features/songs/components/SongMenuButton.tsx";
-import { SongPlayButton } from "@/features/songs/components/SongPlayButton.tsx";
 import { Button } from "@/features/ui/button.tsx";
 import { ScrollArea } from "@/features/ui/scroll-area.tsx";
-import { Spinner } from "@/features/ui/spinner";
-import { cn } from "@/lib/utils.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
-import { useContext } from "react";
-import { toast } from "sonner";
-
-function SongQueueActions({
-    collectionSong,
-    item,
-    onRemoveFromQueue,
-}: {
-    collectionSong: CollectionSong;
-    item?: QueueItem;
-    onRemoveFromQueue?: () => void;
-}) {
-    const btn = songButtonProps.normal;
-    return (
-        <div className={cn("flex items-center", btn.gap)}>
-            {item ? (
-                <SongQueuePlayButton item={item} size={btn.size} className={btn.padding} />
-            ) : (
-                <SongPlayButton
-                    collectionSong={collectionSong}
-                    size={btn.size}
-                    className={btn.padding}
-                />
-            )}
-            <SongAddToLikedButton
-                collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-            />
-            <SongAddToQueueButton
-                collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-            />
-            <SongMenuButton
-                collectionSong={collectionSong}
-                size={btn.size}
-                className={btn.padding}
-                iconSize={btn.iconSize}
-                onRemoveFromQueue={onRemoveFromQueue}
-            />
-        </div>
-    );
-}
 
 export function SongQueue() {
-    const queryClient = useQueryClient();
     const clearMutation = useQueueClear();
-    const removeItemMutation = useMutation({
-        mutationFn: removeItem,
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: queueKeys.base });
-        },
-        onError: (error: Error) => {
-            toast.error(getErrorDetail(error, "Failed to remove song from queue"));
-        },
-    });
+    const removeItemMutation = useQueueRemoveItem();
     const { data: queue, error, isPending, refetch } = useQueue();
-    const { playbackState } = useContext(PlaybackContext);
+    const { playbackState } = usePlayback();
 
     if (error) {
         return <QueryErrorBox message="Failed to load queue" onRetry={() => void refetch()} />;
     }
 
     if (isPending) {
-        return (
-            <div className="flex h-full items-center justify-center">
-                <Spinner className="size-8" />
-            </div>
-        );
+        return <CenteredSpinner className="h-full" />;
     }
 
     const items = queue?.items ?? [];
@@ -123,9 +56,9 @@ export function SongQueue() {
                                         <SongContainer
                                             collectionSong={item.collection_song}
                                             actions={
-                                                <SongQueueActions
+                                                <DefaultSongActions
                                                     collectionSong={item.collection_song}
-                                                    item={item}
+                                                    playButton={<SongQueuePlayButton item={item} />}
                                                     onRemoveFromQueue={() =>
                                                         removeItemMutation.mutate(item.uuid)
                                                     }
@@ -147,7 +80,7 @@ export function SongQueue() {
                                         <SongContextMenu song={cs}>
                                             <SongContainer
                                                 collectionSong={cs}
-                                                actions={<SongQueueActions collectionSong={cs} />}
+                                                actions={<DefaultSongActions collectionSong={cs} />}
                                             />
                                         </SongContextMenu>
                                     </li>

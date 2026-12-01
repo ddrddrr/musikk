@@ -1,19 +1,38 @@
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from django.test import TestCase
-from social.ws import TypingWSActionHandler
-from streaming.managers.playback_manager import ActivePlayback, PlaybackState
-from streaming.ws.action_handlers.device import DeviceWSActionHandler
-from streaming.ws.action_handlers.playback import PlaybackWSActionHandler
+from rest_framework import serializers
+from social.ws import TypingWSActionService
+from streaming.models import StoredPlaybackState
+from streaming.tests.factories import CollectionSongFactory
+from streaming.ws.action_services.device import DeviceWSActionService
+from streaming.ws.action_services.playback import PlaybackWSActionService
 from streaming.ws.events import ServerEvent
-from streaming.ws.playback_controller import PlaybackController
 from streaming.ws.state_broadcasters.device import DeviceStateBroadcaster
-from streaming.ws.state_broadcasters.player import PlayerStateBroadcaster
+from streaming.ws.state_broadcasters.playback import PlaybackStateBroadcaster
 from users.tests.factories import BaseUserFactory
 
-from websockets.action_handler import WSActionHandler
+from websockets.action_service import WSAction, WSActionService
 from websockets.base_consumer import BaseConsumer
-from websockets.topics import TOPIC_VALIDATORS, TopicWSActionHandler
+from websockets.topics import TOPIC_VALIDATORS, TopicWSActionService
+
+PLAY_ITEM_UNIQUE_ID = "11111111-1111-1111-1111-111111111111"
+OLD_PLAY_ITEM_UNIQUE_ID = "22222222-2222-2222-2222-222222222222"
+TOPIC_ID = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"
+OTHER_TOPIC_ID = "7d6c5b4a-3e2f-4a1b-9c8d-0e1f2a3b4c5d"
+CHAT_GROUP = f"topic.chat.{TOPIC_ID}"
+
+
+class _PayloadSerializer(serializers.Serializer):
+    key = serializers.CharField(required=False)
+
+
+def _action(handler, on_invalid="error") -> WSAction:
+    return {
+        "handler": handler,
+        "serializer": _PayloadSerializer,
+        "on_invalid": on_invalid,
+    }
 
 
 def _make_consumer(user):
@@ -42,7 +61,7 @@ class TestBaseConsumer(TestCase):
     def setUp(self):
         self.consumer = _make_consumer(self.user)
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_connect_authenticated_user(self, mock_device):
         self.consumer.connect()
 
@@ -59,18 +78,19 @@ class TestBaseConsumer(TestCase):
         mock_device.assert_called_once_with(user_uuid=str(self.user.uuid))
 
         self.assertEqual(
-            set(self.consumer._action_map.keys()),
             {
-                "device.register",
-                "device.set_active",
-                "device.set_volume",
-                "playback.activate",
-                "playback.stop",
-                "playback.seek",
-                "playback.sync",
-                "subscribe",
-                "unsubscribe",
-                "typing",
+                name: action["on_invalid"]
+                for name, action in self.consumer._action_map.items()
+            },
+            {
+                "device.register": "error",
+                "device.set_active": "error",
+                "device.set_volume": "error",
+                "playback.set": "drop",
+                "playback.active-device-report": "drop",
+                "subscribe": "error",
+                "unsubscribe": "drop",
+                "typing": "drop",
             },
         )
 
@@ -83,7 +103,7 @@ class TestBaseConsumer(TestCase):
 
         consumer.accept.assert_not_called()
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_connect_group_add_failure_returns_early(self, _mock_device):
         self.consumer.channel_layer.group_add = AsyncMock(
             side_effect=Exception("redis down")
@@ -94,13 +114,13 @@ class TestBaseConsumer(TestCase):
         self.consumer.accept.assert_not_called()
         self.assertEqual(self.consumer._action_map, {})
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_connect_raises_on_action_collision(self, _mock_device):
-        class DuplicateHandler(WSActionHandler):
+        class DuplicateService(WSActionService):
             def get_actions(self):
-                return {"device.register": lambda p: None}
+                return {"device.register": _action(Mock())}
 
-        self.consumer.action_handler_classes = [DeviceWSActionHandler, DuplicateHandler]
+        self.consumer.action_service_classes = [DeviceWSActionService, DuplicateService]
 
         with self.assertRaises(ValueError):
             self.consumer.connect()
@@ -128,27 +148,88 @@ class TestBaseConsumer(TestCase):
             }
         )
 
-    def test_receive_json_dispatches_to_handler(self):
+    def test_receive_json_message_that_is_not_an_object(self):
+        self.consumer.receive_json(["test.action"])
+
+        self.consumer.send_json.assert_called_once_with(
+            {"event": "error", "payload": {"message": "Expected a JSON object"}}
+        )
+
+    def test_receive_json_action_that_is_not_a_string(self):
+        self.consumer._action_map = {}
+
+        self.consumer.receive_json({"action": ["test.action"]})
+
+        self.consumer.send_json.assert_called_once_with(
+            {
+                "event": "error",
+                "payload": {"message": "Unknown action: ['test.action']"},
+            }
+        )
+
+    def test_receive_json_passes_validated_data_to_handler(self):
         handler_fn = Mock()
-        self.consumer._action_map = {"test.action": handler_fn}
+        self.consumer._action_map = {"test.action": _action(handler_fn)}
 
         self.consumer.receive_json(
-            {"action": "test.action", "payload": {"key": "value"}}
+            {"action": "test.action", "payload": {"key": "value", "unknown": 1}}
         )
 
         handler_fn.assert_called_once_with({"key": "value"})
         self.consumer.send_json.assert_not_called()
 
-    def test_receive_json_dispatches_with_empty_payload(self):
+    def test_receive_json_validates_missing_payload_as_empty(self):
         handler_fn = Mock()
-        self.consumer._action_map = {"test.action": handler_fn}
+        self.consumer._action_map = {"test.action": _action(handler_fn)}
 
         self.consumer.receive_json({"action": "test.action"})
 
         handler_fn.assert_called_once_with({})
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_disconnect_discards_group_and_calls_handlers(self, _mock_device):
+    def test_receive_json_invalid_payload_sends_error(self):
+        handler_fn = Mock()
+        self.consumer._action_map = {"test.action": _action(handler_fn, "error")}
+
+        self.consumer.receive_json({"action": "test.action", "payload": {"key": ""}})
+
+        handler_fn.assert_not_called()
+        self.consumer.send_json.assert_called_once_with(
+            {
+                "event": "error",
+                "payload": {
+                    "message": "Invalid test.action payload: key: This field may not be blank."
+                },
+            }
+        )
+
+    def test_receive_json_payload_that_is_not_an_object_sends_error(self):
+        handler_fn = Mock()
+        self.consumer._action_map = {"test.action": _action(handler_fn, "error")}
+
+        self.consumer.receive_json({"action": "test.action", "payload": ["value"]})
+
+        handler_fn.assert_not_called()
+        self.consumer.send_json.assert_called_once_with(
+            {
+                "event": "error",
+                "payload": {
+                    "message": "Invalid test.action payload: non_field_errors: "
+                    "Invalid data. Expected a dictionary, but got list."
+                },
+            }
+        )
+
+    def test_receive_json_invalid_payload_is_dropped(self):
+        handler_fn = Mock()
+        self.consumer._action_map = {"test.action": _action(handler_fn, "drop")}
+
+        self.consumer.receive_json({"action": "test.action", "payload": {"key": ""}})
+
+        handler_fn.assert_not_called()
+        self.consumer.send_json.assert_not_called()
+
+    @patch("streaming.ws.action_services.device.DeviceManager")
+    def test_disconnect_discards_group_and_calls_services(self, _mock_device):
         self.consumer.connect()
         self.consumer.channel_layer.group_discard.reset_mock()
 
@@ -160,7 +241,7 @@ class TestBaseConsumer(TestCase):
 
     def test_disconnect_without_group_name_skips_discard(self):
         self.consumer.group_name = None
-        self.consumer._handlers = []
+        self.consumer._action_services = []
 
         self.consumer.disconnect(close_code=1000)
 
@@ -220,7 +301,7 @@ class TestBaseConsumer(TestCase):
         )
 
 
-class TestDeviceWSActionHandler(TestCase):
+class TestDeviceWSActionService(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -233,73 +314,67 @@ class TestDeviceWSActionHandler(TestCase):
         self.consumer.group_name = f"user_{self.user.uuid}"
         self.consumer.channel_name = "test_channel"
         self.consumer.device_id = None
+        self.stored_playback_state = StoredPlaybackState.objects.get(
+            streamingprofile__user=self.user
+        )
         self.consumer.channel_layer = MagicMock()
         self.consumer.channel_layer.group_send = AsyncMock()
         self.consumer.channel_layer.send = AsyncMock()
 
         # patch the broadcast helpers at the source so all instances use the mock
         self.broadcast_state_patcher = patch.object(
-            PlayerStateBroadcaster, "broadcast_snapshot"
+            PlaybackStateBroadcaster, "broadcast_snapshot"
         )
         self.send_state_patcher = patch.object(
-            PlayerStateBroadcaster, "send_snapshot_to_channel"
+            PlaybackStateBroadcaster, "send_snapshot_to_channel"
         )
         self.broadcast_devices_patcher = patch.object(
             DeviceStateBroadcaster, "broadcast_devices"
         )
-        # patch the controller's stop so we can assert the
-        # transition_pause + snapshot pair atomically without hitting Redis
-        self.playback_stop_patcher = patch.object(PlaybackController, "stop")
+        # patch the pause so the tests can check that it was called, without
+        # depending on the play state stored on the `StoredPlaybackState` row
+        self.pause_patcher = patch.object(
+            StoredPlaybackState, "pause_at_estimated_position"
+        )
         self.mock_broadcast_state = self.broadcast_state_patcher.start()
         self.mock_send_state = self.send_state_patcher.start()
         self.mock_broadcast_devices = self.broadcast_devices_patcher.start()
-        self.mock_playback_stop = self.playback_stop_patcher.start()
+        self.mock_pause = self.pause_patcher.start()
         self.addCleanup(self.broadcast_state_patcher.stop)
         self.addCleanup(self.send_state_patcher.stop)
         self.addCleanup(self.broadcast_devices_patcher.stop)
-        self.addCleanup(self.playback_stop_patcher.stop)
+        self.addCleanup(self.pause_patcher.stop)
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_register_calls_manager(self, mock_manager_cls):
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_register({"device_id": "device1", "name": "My Device"})
+        service = DeviceWSActionService(self.consumer)
+        service.handle_register({"device_id": "device1", "name": "My Device"})
 
         mock_manager_cls.return_value.register_device.assert_called_once_with(
             device_id="device1",
             channel_name=self.consumer.channel_name,
             name="My Device",
         )
-        self.assertEqual(handler.device_id, "device1")
+        self.assertEqual(service.device_id, "device1")
         self.assertEqual(self.consumer.device_id, "device1")
         # the group broadcast catches up the joining channel on the device list
-        # since it is already in the user group; the player snapshot is delivered
+        # since it is already in the user group; the playback snapshot is delivered
         # directly because it is not broadcast on every register
         self.mock_broadcast_devices.assert_called_once_with()
         self.mock_send_state.assert_called_once_with(
-            self.consumer.channel_layer, self.consumer.channel_name
+            self.consumer.channel_layer,
+            self.consumer.channel_name,
+            self.stored_playback_state,
         )
         self.mock_broadcast_state.assert_not_called()
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_register_missing_device_id(self, mock_manager_cls):
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_register({"name": "My Device"})
-
-        self.consumer.send_error.assert_called_once_with(
-            "`device_id` and `name` are required for device.register"
-        )
-        mock_manager_cls.return_value.register_device.assert_not_called()
-        self.mock_broadcast_state.assert_not_called()
-        self.mock_send_state.assert_not_called()
-        self.mock_broadcast_devices.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_register_forwards_valid_volume(self, mock_manager_cls):
         # FE owns the durable per-device volume in localStorage; without this
         # forwarding, register would re-hydrate Redis at DEFAULT_VOLUME and
         # subsequent device.list broadcasts would clobber the FE state
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_register(
+        service = DeviceWSActionService(self.consumer)
+        service.handle_register(
             {"device_id": "device1", "name": "My Device", "volume": 42}
         )
 
@@ -310,55 +385,23 @@ class TestDeviceWSActionHandler(TestCase):
             volume=42,
         )
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_register_drops_invalid_volume(self, mock_manager_cls):
-        # invalid volume must not block registration; manager applies its own default
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_register(
-            {"device_id": "device1", "name": "My Device", "volume": 150}
-        )
-        handler.handle_register(
-            {"device_id": "device1", "name": "My Device", "volume": "loud"}
-        )
-        handler.handle_register(
-            {"device_id": "device1", "name": "My Device", "volume": -1}
-        )
-
-        for call in mock_manager_cls.return_value.register_device.call_args_list:
-            self.assertNotIn("volume", call.kwargs)
-        self.consumer.send_error.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_register_missing_name(self, mock_manager_cls):
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_register({"device_id": "device1"})
-
-        self.consumer.send_error.assert_called_once_with(
-            "`device_id` and `name` are required for device.register"
-        )
-        mock_manager_cls.return_value.register_device.assert_not_called()
-        self.mock_broadcast_state.assert_not_called()
-        self.mock_send_state.assert_not_called()
-        self.mock_broadcast_devices.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_set_active_changed_stops_playback(self, mock_manager_cls):
-        # changing active device must stop playback first so the snapshot
-        # carries playback_state.is_playing=false (otherwise the new active
-        # device would auto-resume via syncLocalPlaybackStateWithRemote)
+    @patch("streaming.ws.action_services.device.DeviceManager")
+    def test_set_active_changed_pauses_playback(self, mock_manager_cls):
         mock_manager = mock_manager_cls.return_value
         mock_manager.set_active_device.return_value = True
 
         parent = Mock()
         parent.attach_mock(mock_manager, "device")
-        parent.attach_mock(self.mock_playback_stop, "playback_stop")
+        parent.attach_mock(self.mock_pause, "pause")
+        parent.attach_mock(self.mock_broadcast_state, "broadcast_state")
         parent.attach_mock(self.mock_broadcast_devices, "broadcast_devices")
 
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_set_active({"device_id": "device1"})
+        service = DeviceWSActionService(self.consumer)
+        service.handle_set_active({"device_id": "device1"})
 
         mock_manager.set_active_device.assert_called_once_with(device_id="device1")
-        self.mock_playback_stop.assert_called_once_with()
+        self.mock_pause.assert_called_once_with()
+        self.mock_broadcast_state.assert_called_once_with(self.stored_playback_state)
         self.mock_broadcast_devices.assert_called_once_with()
 
         ordered = [
@@ -367,106 +410,114 @@ class TestDeviceWSActionHandler(TestCase):
             if c[0]
             in {
                 "device.set_active_device",
-                "playback_stop",
+                "pause",
+                "broadcast_state",
                 "broadcast_devices",
             }
         ]
-        # the playback stop pause+snapshot must precede device.list so the
-        # new-active device sees playback_state.is_playing=false before
-        # isThisDeviceActive=true
+        # the snapshot that makes the new device active must already be paused,
+        # otherwise the new device would start playing
         self.assertEqual(
             ordered,
-            ["device.set_active_device", "playback_stop", "broadcast_devices"],
+            [
+                "device.set_active_device",
+                "pause",
+                "broadcast_state",
+                "broadcast_devices",
+            ],
         )
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_set_active_no_change_does_not_stop_playback(self, mock_manager_cls):
+    @patch("streaming.ws.action_services.device.DeviceManager")
+    def test_set_active_no_change_does_not_pause_playback(self, mock_manager_cls):
         mock_manager = mock_manager_cls.return_value
         mock_manager.set_active_device.return_value = False
 
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_set_active({"device_id": "device1"})
+        service = DeviceWSActionService(self.consumer)
+        service.handle_set_active({"device_id": "device1"})
 
         mock_manager.set_active_device.assert_called_once_with(device_id="device1")
-        self.mock_playback_stop.assert_not_called()
+        self.mock_pause.assert_not_called()
         # nothing changed -> only device.list update (e.g. for clients that
         # care about the device touch); no snapshot
         self.mock_broadcast_state.assert_not_called()
         self.mock_broadcast_devices.assert_called_once_with()
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_set_active_missing_device_id(self, mock_manager_cls):
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.handle_set_active({})
-
-        self.consumer.send_error.assert_called_once_with(
-            "`device_id` is required for device.set_active"
-        )
-        mock_manager_cls.return_value.set_active_device.assert_not_called()
-        self.mock_broadcast_state.assert_not_called()
-        self.mock_broadcast_devices.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_disconnect_clears_active_device_and_stops_playback(self, mock_manager_cls):
+    @patch("streaming.ws.action_services.device.DeviceManager")
+    def test_disconnect_clears_active_device_and_pauses_playback(
+        self, mock_manager_cls
+    ):
         mock_manager = mock_manager_cls.return_value
         mock_manager.clear_device.return_value = True
 
         parent = Mock()
         parent.attach_mock(mock_manager, "device")
-        parent.attach_mock(self.mock_playback_stop, "playback_stop")
+        parent.attach_mock(self.mock_pause, "pause")
+        parent.attach_mock(self.mock_broadcast_state, "broadcast_state")
         parent.attach_mock(self.mock_broadcast_devices, "broadcast_devices")
 
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.device_id = "device1"
-        handler.on_disconnect()
+        service = DeviceWSActionService(self.consumer)
+        service.device_id = "device1"
+        service.on_disconnect()
 
         mock_manager.clear_device.assert_called_once_with(
             device_id="device1", channel_name=self.consumer.channel_name
         )
-        self.mock_playback_stop.assert_called_once_with()
+        self.mock_pause.assert_called_once_with()
+        self.mock_broadcast_state.assert_called_once_with(self.stored_playback_state)
         self.mock_broadcast_devices.assert_called_once_with()
 
         ordered = [
             c[0]
             for c in parent.mock_calls
-            if c[0] in {"device.clear_device", "playback_stop", "broadcast_devices"}
+            if c[0]
+            in {
+                "device.clear_device",
+                "pause",
+                "broadcast_state",
+                "broadcast_devices",
+            }
         ]
         self.assertEqual(
             ordered,
-            ["device.clear_device", "playback_stop", "broadcast_devices"],
+            [
+                "device.clear_device",
+                "pause",
+                "broadcast_state",
+                "broadcast_devices",
+            ],
         )
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
-    def test_disconnect_clears_non_active_device_does_not_stop_playback(
+    @patch("streaming.ws.action_services.device.DeviceManager")
+    def test_disconnect_clears_non_active_device_does_not_pause_playback(
         self, mock_manager_cls
     ):
         mock_manager = mock_manager_cls.return_value
         mock_manager.clear_device.return_value = False
 
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.device_id = "device1"
-        handler.on_disconnect()
+        service = DeviceWSActionService(self.consumer)
+        service.device_id = "device1"
+        service.on_disconnect()
 
         mock_manager.clear_device.assert_called_once_with(
             device_id="device1", channel_name=self.consumer.channel_name
         )
-        self.mock_playback_stop.assert_not_called()
-        # only the device list changed; no need to re-broadcast player state
+        self.mock_pause.assert_not_called()
+        # only the device list changed; no need to re-broadcast the playback state
         self.mock_broadcast_state.assert_not_called()
         self.mock_broadcast_devices.assert_called_once_with()
 
-    @patch("streaming.ws.action_handlers.device.DeviceManager")
+    @patch("streaming.ws.action_services.device.DeviceManager")
     def test_disconnect_without_device_id_is_noop(self, mock_manager_cls):
-        handler = DeviceWSActionHandler(self.consumer)
-        handler.on_disconnect()
+        service = DeviceWSActionService(self.consumer)
+        service.on_disconnect()
 
         mock_manager_cls.return_value.clear_device.assert_not_called()
-        self.mock_playback_stop.assert_not_called()
+        self.mock_pause.assert_not_called()
         self.mock_broadcast_state.assert_not_called()
         self.mock_broadcast_devices.assert_not_called()
 
 
-class TestPlaybackWSActionHandler(TestCase):
+class TestPlaybackWSActionService(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -477,400 +528,242 @@ class TestPlaybackWSActionHandler(TestCase):
         self.consumer.user = self.user
         self.consumer.user_uuid = str(self.user.uuid)
         self.consumer.group_name = f"user_{self.user.uuid}"
-        self.consumer.channel_name = "test_channel"
-        self.consumer.device_id = None
+        self.consumer.channel_name = "sender_channel"
+        self.consumer.device_id = "sender_device"
+        self.stored_playback_state = StoredPlaybackState.objects.get(
+            streamingprofile__user=self.user
+        )
+        self.stored_playback_state.current_collection_song = (
+            CollectionSongFactory.create()
+        )
+        self.stored_playback_state.curr_play_item_unique_id = PLAY_ITEM_UNIQUE_ID
+        self.stored_playback_state.save()
         self.consumer.channel_layer = MagicMock()
-        self.consumer.channel_layer.group_send = AsyncMock()
+        self.consumer.channel_layer.send = AsyncMock()
 
-        # patch the snapshot broadcast at the source so the broadcaster
-        # the controller holds also routes through the mock
-        self.broadcast_patcher = patch.object(
-            PlayerStateBroadcaster, "broadcast_snapshot"
+        # patch the report so the handler tests do not depend on the rules
+        # about which reports the row accepts
+        self.apply_play_report_patcher = patch.object(
+            StoredPlaybackState, "apply_play_report", return_value=True
+        )
+        self.device_manager_patcher = patch(
+            "streaming.ws.action_services.playback.DeviceManager"
+        )
+        self.broadcast_state_patcher = patch.object(
+            PlaybackStateBroadcaster, "broadcast_snapshot"
         )
         self.broadcast_devices_patcher = patch.object(
             DeviceStateBroadcaster, "broadcast_devices"
         )
-        self.mock_broadcast_state = self.broadcast_patcher.start()
+        self.mock_apply_play_report = self.apply_play_report_patcher.start()
+        self.mock_device_manager = self.device_manager_patcher.start().return_value
+        self.mock_broadcast_state = self.broadcast_state_patcher.start()
         self.mock_broadcast_devices = self.broadcast_devices_patcher.start()
-        self.addCleanup(self.broadcast_patcher.stop)
+        self.addCleanup(self.apply_play_report_patcher.stop)
+        self.addCleanup(self.device_manager_patcher.stop)
+        self.addCleanup(self.broadcast_state_patcher.stop)
         self.addCleanup(self.broadcast_devices_patcher.stop)
 
-        # seek/tick broadcast via PlayerStateBroadcaster.broadcast_seek, which
-        # goes through send_ws_event -> get_channel_layer; patch that so we can
-        # assert on the actual group_send the broadcaster makes.
-        self.event_channel_layer_patcher = patch(
-            "websockets.event_helpers.get_channel_layer"
+        self.mock_device_manager.get_active_device_channel.return_value = (
+            "active_channel"
         )
-        self.mock_event_channel_layer = MagicMock()
-        self.mock_event_channel_layer.group_send = AsyncMock()
-        self.event_channel_layer_patcher.start().return_value = (
-            self.mock_event_channel_layer
+        self.mock_device_manager.get_active_device_id.return_value = "sender_device"
+
+    def _assert_command_sent(self, channel_name: str, payload: dict) -> None:
+        self.consumer.channel_layer.send.assert_called_once_with(
+            channel_name,
+            {"type": "ws_event", "event": ServerEvent.PLAYBACK_SET, "payload": payload},
         )
-        self.addCleanup(self.event_channel_layer_patcher.stop)
 
-    @patch.object(PlaybackWSActionHandler, "_current_song_uuid", return_value="cs-1")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_activate_calls_manager_and_broadcasts(
-        self,
-        _mock_handler_manager_cls,
-        mock_controller_manager_cls,
-        _mock_current_song_uuid,
-    ):
-        mock_controller_manager = mock_controller_manager_cls.return_value
-        mock_controller_manager.get_playback_state.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_activate({})
-
-        mock_controller_manager.transition_start_playing.assert_called_once()
-        self.mock_broadcast_state.assert_called_once_with()
-
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_stop_calls_manager_and_broadcasts(
-        self, _mock_handler_manager_cls, mock_controller_manager_cls
-    ):
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_stop({})
-
-        mock_controller_manager_cls.return_value.transition_pause.assert_called_once()
-        self.mock_broadcast_state.assert_called_once_with()
-
-    @patch(
-        "streaming.ws.state_broadcasters.player.now_server_ms",
-        return_value=1_700_000_000_000,
-    )
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_transitions_and_broadcasts(
-        self,
-        mock_handler_manager_cls,
-        mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-        _mock_now,
-    ):
-        mock_handler_manager = mock_handler_manager_cls.return_value
-        mock_handler_manager.get_playback_state.return_value = PlaybackState(
-            active=ActivePlayback(
-                current_song_uuid="cs-1",
-                play_instance_uuid="pi-1",
-                is_playing=True,
-                last_known_song_pos_ms=0,
-                last_known_at_server_ms=0,
-            ),
-            version=0,
-        )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
-        self.consumer.device_id = "test_device"
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 42500, "current_song_uuid": "cs-1"})
-
-        mock_controller_manager_cls.return_value.transition_seek.assert_called_once_with(
-            42500
-        )
-        self.mock_event_channel_layer.group_send.assert_called_once_with(
-            f"user_{self.user.uuid}",
+    def test_set_forwards_command_to_active_device(self):
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set(
             {
-                "type": "ws_event",
-                "event": ServerEvent.PLAYBACK_SEEK,
-                "payload": {
-                    "server_ts_ms": 1_700_000_000_000,
-                    "playback_state": None,
-                },
+                "is_playing": False,
+                "song_pos_ms": 5000,
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
+            }
+        )
+
+        self._assert_command_sent(
+            "active_channel",
+            {
+                "is_playing": False,
+                "song_pos_ms": 5000,
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
             },
         )
-
-    @patch("streaming.ws.action_handlers.playback.DeviceManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_dropped_when_fe_uuid_stale(
-        self, mock_handler_manager_cls, mock_controller_manager_cls, mock_device_cls
-    ):
-        # multi-tab race: stale tab seeks song the user has since moved past
-        mock_handler_manager = mock_handler_manager_cls.return_value
-        mock_handler_manager.get_playback_state.return_value = PlaybackState(
-            active=ActivePlayback(
-                current_song_uuid="cs-current",
-                play_instance_uuid="pi-current",
-                is_playing=True,
-                last_known_song_pos_ms=0,
-                last_known_at_server_ms=0,
-            ),
-            version=0,
-        )
-        self.consumer.device_id = "device1"
-        mock_device_cls.return_value.get_active_device_id.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 5000, "current_song_uuid": "cs-stale"})
-
-        mock_controller_manager_cls.return_value.transition_seek.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-        # auto-activate must run AFTER the guard, so a dropped seek can't
-        # accidentally claim active-device for the stale tab
-        mock_device_cls.return_value.set_active_device.assert_not_called()
-
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_dropped_when_no_stored_state(
-        self, mock_handler_manager_cls, mock_controller_manager_cls
-    ):
-        mock_handler_manager_cls.return_value.get_playback_state.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 5000, "current_song_uuid": "cs-1"})
-
-        mock_controller_manager_cls.return_value.transition_seek.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.playback.DeviceManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_invalid_position_silently_dropped(
-        self, _mock_handler_manager_cls, mock_controller_manager_cls, mock_device_cls
-    ):
-        # device_id + no active device would normally trigger auto-activate;
-        # asserting it's NOT called proves parse runs before that side effect
-        self.consumer.device_id = "device1"
-        mock_device_cls.return_value.get_active_device_id.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": -1})
-        handler.handle_seek({"song_pos_ms": "wat"})
-        handler.handle_seek({})
-
-        self.consumer.send_error.assert_not_called()
-        mock_controller_manager_cls.return_value.transition_seek.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-        mock_device_cls.return_value.set_active_device.assert_not_called()
-
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_sync_transitions_silently_when_drift_small(
-        self,
-        mock_handler_manager_cls,
-        mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-    ):
-        mock_handler_manager = mock_handler_manager_cls.return_value
-        # prior calculated position is close enough that no broadcast is needed
-        mock_handler_manager.get_playback_state.return_value = PlaybackState(
-            active=ActivePlayback(
-                current_song_uuid="cs-1",
-                play_instance_uuid="pi-1",
-                is_playing=False,
-                last_known_song_pos_ms=12100,
-                last_known_at_server_ms=0,
-            ),
-            version=0,
-        )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_sync_server_to_active(
-            {"song_pos_ms": 12000, "current_song_uuid": "cs-1"}
-        )
-
-        mock_controller_manager_cls.return_value.transition_sync.assert_called_once_with(
-            12000
-        )
-        self.mock_event_channel_layer.group_send.assert_not_called()
-
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_sync_broadcasts_snapshot_when_drift_exceeds_threshold(
-        self,
-        mock_handler_manager_cls,
-        mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-    ):
-        # drift correction broadcasts as a snapshot (not a seek): re-firing
-        # PLAYBACK_SEEK at the same version makes the active tab yank
-        # audio.currentTime back, feeding into the next sync and creating a
-        # bouncing loop. PlayerStateBroadcaster.broadcast_snapshot is patched
-        # at class level so we assert on the mock directly.
-        mock_handler_manager = mock_handler_manager_cls.return_value
-        mock_handler_manager.get_playback_state.return_value = PlaybackState(
-            active=ActivePlayback(
-                current_song_uuid="cs-1",
-                play_instance_uuid="pi-1",
-                is_playing=False,
-                last_known_song_pos_ms=5000,
-                last_known_at_server_ms=0,
-            ),
-            version=0,
-        )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_sync_server_to_active(
-            {"song_pos_ms": 12000, "current_song_uuid": "cs-1"}
-        )
-
-        mock_controller_manager_cls.return_value.transition_sync.assert_called_once_with(
-            12000
-        )
-        self.mock_broadcast_state.assert_called_once_with()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_sync_invalid_position_silently_dropped(
-        self, _mock_handler_manager_cls, mock_controller_manager_cls
-    ):
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_sync_server_to_active({"song_pos_ms": -1})
-        handler.handle_sync_server_to_active({"song_pos_ms": "wat"})
-        handler.handle_sync_server_to_active({})
-
-        self.consumer.send_error.assert_not_called()
-        mock_controller_manager_cls.return_value.transition_sync.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_sync_dropped_when_fe_uuid_stale(
-        self, mock_handler_manager_cls, mock_controller_manager_cls
-    ):
-        mock_handler_manager = mock_handler_manager_cls.return_value
-        mock_handler_manager.get_playback_state.return_value = PlaybackState(
-            active=ActivePlayback(
-                current_song_uuid="cs-current",
-                play_instance_uuid="pi-current",
-                is_playing=True,
-                last_known_song_pos_ms=0,
-                last_known_at_server_ms=0,
-            ),
-            version=0,
-        )
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_sync_server_to_active(
-            {"song_pos_ms": 5000, "current_song_uuid": "cs-stale"}
-        )
-
-        mock_controller_manager_cls.return_value.transition_sync.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_not_called()
-
-    @patch("streaming.ws.action_handlers.playback.DeviceManager")
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_auto_activates_when_no_active_device(
-        self,
-        mock_handler_manager_cls,
-        _mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-        mock_device_cls,
-    ):
-        mock_handler_manager_cls.return_value.get_playback_state.return_value = (
-            PlaybackState(
-                active=ActivePlayback(
-                    current_song_uuid="cs-1",
-                    play_instance_uuid="pi-1",
-                    is_playing=True,
-                    last_known_song_pos_ms=0,
-                    last_known_at_server_ms=0,
-                ),
-                version=0,
-            )
-        )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
-        self.consumer.device_id = "device1"
-        mock_device = mock_device_cls.return_value
-        mock_device.get_active_device_id.return_value = None
-        mock_device.set_active_device.return_value = True
-
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 5000, "current_song_uuid": "cs-1"})
-
-        mock_device.set_active_device.assert_called_once_with("device1")
-        # auto-activate broadcasts the device list so other clients see the
-        # active-device flip; position update arrives via the following
-        # PLAYBACK_SEEK group_send. snapshot is unaffected (no playback change).
-        self.mock_broadcast_devices.assert_called_once_with()
+        # the server stores nothing, the active device reports the result
+        self.mock_apply_play_report.assert_not_called()
         self.mock_broadcast_state.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_called_once()
-        call_args = self.mock_event_channel_layer.group_send.call_args
-        self.assertEqual(call_args[0][1]["event"], ServerEvent.PLAYBACK_SEEK)
+        self.mock_device_manager.set_active_device.assert_not_called()
 
-    @patch("streaming.ws.action_handlers.playback.DeviceManager")
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_does_not_auto_activate_when_active_exists(
-        self,
-        mock_handler_manager_cls,
-        _mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-        mock_device_cls,
-    ):
-        mock_handler_manager_cls.return_value.get_playback_state.return_value = (
-            PlaybackState(
-                active=ActivePlayback(
-                    current_song_uuid="cs-1",
-                    play_instance_uuid="pi-1",
-                    is_playing=True,
-                    last_known_song_pos_ms=0,
-                    last_known_at_server_ms=0,
-                ),
-                version=0,
-            )
+    def test_set_forwards_play_state_without_seek(self):
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set({"is_playing": True})
+
+        self._assert_command_sent("active_channel", {"is_playing": True})
+
+    def test_set_is_dropped_when_no_playback_is_stored(self):
+        self.stored_playback_state.curr_play_item_unique_id = None
+        self.stored_playback_state.save()
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set({"is_playing": True})
+
+        self.consumer.channel_layer.send.assert_not_called()
+
+    def test_seek_with_stale_play_item_is_dropped(self):
+        # the tab has not seen the latest track change yet
+        self.mock_device_manager.get_active_device_channel.return_value = None
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set(
+            {
+                "is_playing": True,
+                "song_pos_ms": 5000,
+                "curr_play_item_unique_id": OLD_PLAY_ITEM_UNIQUE_ID,
+            }
         )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
-        self.consumer.device_id = "device1"
-        mock_device = mock_device_cls.return_value
-        mock_device.get_active_device_id.return_value = "device2"
 
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 5000, "current_song_uuid": "cs-1"})
+        self.consumer.channel_layer.send.assert_not_called()
+        # auto-activate must run after the guard, so a dropped seek can't
+        # claim the active device for the stale tab
+        self.mock_device_manager.set_active_device.assert_not_called()
 
-        mock_device.set_active_device.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_called_once()
-        call_args = self.mock_event_channel_layer.group_send.call_args
-        self.assertEqual(call_args[0][1]["event"], ServerEvent.PLAYBACK_SEEK)
-
-    @patch("streaming.ws.action_handlers.playback.DeviceManager")
-    @patch("streaming.ws.state_broadcasters.player.PlaybackManager")
-    @patch("streaming.ws.playback_controller.PlaybackManager")
-    @patch("streaming.ws.action_handlers.playback.PlaybackManager")
-    def test_seek_does_not_auto_activate_when_consumer_has_no_device_id(
-        self,
-        mock_handler_manager_cls,
-        _mock_controller_manager_cls,
-        mock_broadcaster_manager_cls,
-        mock_device_cls,
+    @patch.object(StoredPlaybackState, "apply_set_command")
+    def test_set_with_no_active_device_activates_sender_and_stores_command(
+        self, mock_apply_set_command
     ):
-        mock_handler_manager_cls.return_value.get_playback_state.return_value = (
-            PlaybackState(
-                active=ActivePlayback(
-                    current_song_uuid="cs-1",
-                    play_instance_uuid="pi-1",
-                    is_playing=True,
-                    last_known_song_pos_ms=0,
-                    last_known_at_server_ms=0,
-                ),
-                version=0,
-            )
+        self.mock_device_manager.get_active_device_channel.return_value = None
+
+        parent = Mock()
+        parent.attach_mock(self.mock_device_manager, "device")
+        parent.attach_mock(mock_apply_set_command, "apply_set_command")
+        parent.attach_mock(self.mock_broadcast_state, "broadcast_state")
+        parent.attach_mock(self.mock_broadcast_devices, "broadcast_devices")
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set(
+            {
+                "is_playing": True,
+                "song_pos_ms": 5000,
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
+            }
         )
-        mock_broadcaster_manager_cls.return_value.get_playback_state.return_value = None
+
+        self.mock_device_manager.set_active_device.assert_called_once_with(
+            "sender_device"
+        )
+        mock_apply_set_command.assert_called_once_with(
+            is_playing=True, song_pos_ms=5000
+        )
+        self.mock_broadcast_state.assert_called_once_with(self.stored_playback_state)
+        self.mock_broadcast_devices.assert_called_once_with()
+        # nobody plays the audio yet, so there is nobody to apply a command
+        self.consumer.channel_layer.send.assert_not_called()
+
+        ordered = [
+            c[0]
+            for c in parent.mock_calls
+            if c[0]
+            in {
+                "device.set_active_device",
+                "apply_set_command",
+                "broadcast_state",
+                "broadcast_devices",
+            }
+        ]
+        self.assertEqual(
+            ordered,
+            [
+                "device.set_active_device",
+                "apply_set_command",
+                "broadcast_state",
+                "broadcast_devices",
+            ],
+        )
+
+    @patch.object(StoredPlaybackState, "apply_set_command")
+    def test_set_is_dropped_when_no_device_is_active_and_sender_has_no_device_id(
+        self, mock_apply_set_command
+    ):
+        self.mock_device_manager.get_active_device_channel.return_value = None
         self.consumer.device_id = None
 
-        handler = PlaybackWSActionHandler(self.consumer)
-        handler.handle_seek({"song_pos_ms": 5000, "current_song_uuid": "cs-1"})
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_set({"is_playing": True})
 
-        mock_device_cls.assert_not_called()
-        self.mock_event_channel_layer.group_send.assert_called_once()
-        call_args = self.mock_event_channel_layer.group_send.call_args
-        self.assertEqual(call_args[0][1]["event"], ServerEvent.PLAYBACK_SEEK)
+        self.mock_device_manager.set_active_device.assert_not_called()
+        mock_apply_set_command.assert_not_called()
+        self.mock_broadcast_state.assert_not_called()
+        self.mock_broadcast_devices.assert_not_called()
+        self.consumer.channel_layer.send.assert_not_called()
+
+    def test_report_from_active_device_is_stored_and_broadcast(self):
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_active_device_report(
+            {
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
+                "is_playing": False,
+                "song_pos_ms": 42500,
+            }
+        )
+
+        self.mock_apply_play_report.assert_called_once_with(
+            PLAY_ITEM_UNIQUE_ID, False, 42500
+        )
+        self.mock_broadcast_state.assert_called_once_with(self.stored_playback_state)
+
+    def test_report_from_device_that_is_not_active_is_dropped(self):
+        self.mock_device_manager.get_active_device_id.return_value = "other_device"
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_active_device_report(
+            {
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
+                "is_playing": False,
+                "song_pos_ms": 42500,
+            }
+        )
+
+        self.mock_apply_play_report.assert_not_called()
+        self.mock_broadcast_state.assert_not_called()
+
+    def test_report_from_unregistered_sender_is_dropped_when_no_device_is_active(
+        self,
+    ):
+        self.consumer.device_id = None
+        self.mock_device_manager.get_active_device_id.return_value = None
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_active_device_report(
+            {
+                "curr_play_item_unique_id": PLAY_ITEM_UNIQUE_ID,
+                "is_playing": False,
+                "song_pos_ms": 42500,
+            }
+        )
+
+        self.mock_apply_play_report.assert_not_called()
+        self.mock_broadcast_state.assert_not_called()
+
+    def test_report_with_stale_play_item_is_dropped(self):
+        self.mock_apply_play_report.return_value = False
+
+        service = PlaybackWSActionService(self.consumer)
+        service.handle_active_device_report(
+            {
+                "curr_play_item_unique_id": OLD_PLAY_ITEM_UNIQUE_ID,
+                "is_playing": False,
+                "song_pos_ms": 42500,
+            }
+        )
+
+        self.mock_broadcast_state.assert_not_called()
 
 
-class TestTopicWSActionHandler(TestCase):
+class TestTopicWSActionService(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -896,54 +789,29 @@ class TestTopicWSActionHandler(TestCase):
     def test_subscribe_happy_path(self):
         self._register_validator("chat")
 
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "chat.abc-123"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_subscribe({"topic": ("chat", TOPIC_ID)})
 
-        TOPIC_VALIDATORS["chat"].assert_called_once_with(self.user, "abc-123")
+        TOPIC_VALIDATORS["chat"].assert_called_once_with(self.user, TOPIC_ID)
         self.consumer.channel_layer.group_add.assert_called_once_with(
-            "topic.chat.abc-123", "test_channel"
+            CHAT_GROUP, "test_channel"
         )
-        self.assertIn("topic.chat.abc-123", self.consumer.subscribed_topics)
-
-    def test_subscribe_invalid_topic_format(self):
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "invalid"})
-
-        self.consumer.send_error.assert_called_once_with(
-            "Invalid topic format, expected 'type.id'"
-        )
-        self.consumer.channel_layer.group_add.assert_not_called()
-
-    def test_subscribe_empty_topic(self):
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": ""})
-
-        self.consumer.send_error.assert_called_once_with(
-            "Invalid topic format, expected 'type.id'"
-        )
-
-    def test_subscribe_missing_topic_key(self):
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({})
-
-        self.consumer.send_error.assert_called_once_with(
-            "Invalid topic format, expected 'type.id'"
-        )
+        self.assertIn(CHAT_GROUP, self.consumer.subscribed_topics)
 
     def test_subscribe_unknown_prefix(self):
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "unknown.abc-123"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_subscribe({"topic": ("unknown", TOPIC_ID)})
 
         self.consumer.send_error.assert_called_once_with("Unknown topic type: unknown")
 
     def test_subscribe_validator_denies(self):
         self._register_validator("chat", return_value=False)
 
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "chat.abc-123"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_subscribe({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.send_error.assert_called_once_with(
-            "Not authorized for chat.abc-123"
+            f"Not authorized for chat.{TOPIC_ID}"
         )
         self.consumer.channel_layer.group_add.assert_not_called()
         self.assertEqual(self.consumer.subscribed_topics, set())
@@ -951,28 +819,22 @@ class TestTopicWSActionHandler(TestCase):
     def test_unsubscribe_subscribed_group(self):
         self._register_validator("chat")
 
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "chat.abc-123"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_subscribe({"topic": ("chat", TOPIC_ID)})
         self.consumer.channel_layer.group_add.reset_mock()
 
-        handler.handle_unsubscribe({"topic": "chat.abc-123"})
+        service.handle_unsubscribe({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.channel_layer.group_discard.assert_called_once_with(
-            "topic.chat.abc-123", "test_channel"
+            CHAT_GROUP, "test_channel"
         )
-        self.assertNotIn("topic.chat.abc-123", self.consumer.subscribed_topics)
+        self.assertNotIn(CHAT_GROUP, self.consumer.subscribed_topics)
 
     def test_unsubscribe_non_subscribed_group_is_noop(self):
         self._register_validator("chat")
 
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_unsubscribe({"topic": "chat.abc-123"})
-
-        self.consumer.channel_layer.group_discard.assert_not_called()
-
-    def test_unsubscribe_invalid_topic_is_noop(self):
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_unsubscribe({"topic": "invalid"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_unsubscribe({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.channel_layer.group_discard.assert_not_called()
 
@@ -980,23 +842,23 @@ class TestTopicWSActionHandler(TestCase):
         self._register_validator("chat")
         self._register_validator("collection_comments")
 
-        handler = TopicWSActionHandler(self.consumer)
-        handler.handle_subscribe({"topic": "chat.abc-123"})
-        handler.handle_subscribe({"topic": "collection_comments.xyz-456"})
+        service = TopicWSActionService(self.consumer)
+        service.handle_subscribe({"topic": ("chat", TOPIC_ID)})
+        service.handle_subscribe({"topic": ("collection_comments", OTHER_TOPIC_ID)})
         self.consumer.channel_layer.group_discard.reset_mock()
 
-        handler.on_disconnect()
+        service.on_disconnect()
 
         discard_calls = self.consumer.channel_layer.group_discard.call_args_list
         discarded_groups = {call[0][0] for call in discard_calls}
         self.assertEqual(
             discarded_groups,
-            {"topic.chat.abc-123", "topic.collection_comments.xyz-456"},
+            {CHAT_GROUP, f"topic.collection_comments.{OTHER_TOPIC_ID}"},
         )
         self.assertEqual(self.consumer.subscribed_topics, set())
 
 
-class TestTypingWSActionHandler(TestCase):
+class TestTypingWSActionService(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -1008,15 +870,15 @@ class TestTypingWSActionHandler(TestCase):
         self.consumer.channel_name = "test_channel"
         self.consumer.channel_layer = MagicMock()
         self.consumer.channel_layer.group_send = AsyncMock()
-        self.consumer.subscribed_topics = {"topic.chat.abc-123"}
+        self.consumer.subscribed_topics = {CHAT_GROUP}
 
     def test_typing_broadcasts_when_subscribed(self):
-        handler = TypingWSActionHandler(self.consumer)
+        service = TypingWSActionService(self.consumer)
 
-        handler.handle_typing({"topic": "chat.abc-123"})
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.channel_layer.group_send.assert_called_once_with(
-            "topic.chat.abc-123",
+            CHAT_GROUP,
             {
                 "type": "ws_event",
                 "event": "chat.typing",
@@ -1029,46 +891,38 @@ class TestTypingWSActionHandler(TestCase):
 
     def test_typing_dropped_when_not_subscribed(self):
         self.consumer.subscribed_topics = set()
-        handler = TypingWSActionHandler(self.consumer)
+        service = TypingWSActionService(self.consumer)
 
-        handler.handle_typing({"topic": "chat.abc-123"})
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.channel_layer.group_send.assert_not_called()
 
     def test_typing_dropped_for_prefix_without_registered_event(self):
-        self.consumer.subscribed_topics = {"topic.unknown.xyz-456"}
-        handler = TypingWSActionHandler(self.consumer)
+        self.consumer.subscribed_topics = {f"topic.unknown.{OTHER_TOPIC_ID}"}
+        service = TypingWSActionService(self.consumer)
 
-        handler.handle_typing({"topic": "unknown.xyz-456"})
-
-        self.consumer.channel_layer.group_send.assert_not_called()
-
-    def test_typing_dropped_for_invalid_topic(self):
-        handler = TypingWSActionHandler(self.consumer)
-
-        handler.handle_typing({"topic": "invalid"})
-        handler.handle_typing({})
+        service.handle_typing({"topic": ("unknown", OTHER_TOPIC_ID)})
 
         self.consumer.channel_layer.group_send.assert_not_called()
 
     @patch("social.ws.time.monotonic")
     def test_typing_throttled_within_min_interval(self, mock_monotonic):
         mock_monotonic.return_value = 100.0
-        handler = TypingWSActionHandler(self.consumer)
+        service = TypingWSActionService(self.consumer)
 
-        handler.handle_typing({"topic": "chat.abc-123"})
-        mock_monotonic.return_value = 100.0 + TypingWSActionHandler.MIN_INTERVAL - 0.5
-        handler.handle_typing({"topic": "chat.abc-123"})
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
+        mock_monotonic.return_value = 100.0 + TypingWSActionService.MIN_INTERVAL - 0.5
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
 
         self.consumer.channel_layer.group_send.assert_called_once()
 
     @patch("social.ws.time.monotonic")
     def test_typing_accepted_after_min_interval(self, mock_monotonic):
         mock_monotonic.return_value = 100.0
-        handler = TypingWSActionHandler(self.consumer)
+        service = TypingWSActionService(self.consumer)
 
-        handler.handle_typing({"topic": "chat.abc-123"})
-        mock_monotonic.return_value = 100.0 + TypingWSActionHandler.MIN_INTERVAL + 0.1
-        handler.handle_typing({"topic": "chat.abc-123"})
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
+        mock_monotonic.return_value = 100.0 + TypingWSActionService.MIN_INTERVAL + 0.1
+        service.handle_typing({"topic": ("chat", TOPIC_ID)})
 
         self.assertEqual(self.consumer.channel_layer.group_send.call_count, 2)

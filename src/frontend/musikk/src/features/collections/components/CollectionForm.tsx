@@ -1,3 +1,4 @@
+import { CollectionCreationFormValues } from "@/features/collections/hooks/useCollectionCreation.ts";
 import { ImageField } from "@/features/common/ImageField.tsx";
 import { Button } from "@/features/ui/button.tsx";
 import {
@@ -9,8 +10,8 @@ import {
     FormMessage,
 } from "@/features/ui/form.tsx";
 import { Input } from "@/features/ui/input.tsx";
-import { UseFormReturn } from "react-hook-form";
-import { CollectionCreationFormValues } from "../hooks/useCollectionCreation.ts";
+import { Switch } from "@/features/ui/switch.tsx";
+import type { UseFormReturn } from "react-hook-form";
 
 type CollectionFormProps = {
     form: UseFormReturn<CollectionCreationFormValues>;
@@ -31,7 +32,10 @@ export function CollectionForm({
 }: CollectionFormProps) {
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+            <form
+                onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
+                className="flex flex-col gap-4"
+            >
                 <FormField
                     name="title"
                     render={({ field }) => (
@@ -69,10 +73,9 @@ export function CollectionForm({
                             <FormLabel>Visibility</FormLabel>
                             <div className="flex items-center gap-2 pt-2">
                                 <FormControl>
-                                    <input
-                                        type="checkbox"
+                                    <Switch
                                         checked={!!field.value}
-                                        onChange={(e) => field.onChange(e.target.checked)}
+                                        onCheckedChange={field.onChange}
                                     />
                                 </FormControl>
                                 <div className="text-sm">Private</div>

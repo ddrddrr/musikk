@@ -1,32 +1,28 @@
 import { CollectionCard } from "@/features/collections/components/CollectionCard.tsx";
-import { Collection, CollectionSong } from "@/features/collections/types.ts";
 import { Attachment } from "@/features/publications/types.ts";
 import { SongContainer } from "@/features/songs/components/SongContainer.tsx";
 import { UserCard } from "@/features/user/components/UserCard.tsx";
-import { BaseUser } from "@/features/user/types.ts";
 
 type PostAttachmentProps = {
     attachment: Attachment | null;
-    size?: "compact" | "normal";
+    size?: "sm" | "md";
 };
 
-export function PostAttachment({ attachment, size = "normal" }: PostAttachmentProps) {
+export function PostAttachment({ attachment, size = "md" }: PostAttachmentProps) {
     if (!attachment) return null;
 
     switch (attachment.type) {
         case "collection":
-            return <CollectionCard collection={attachment.obj as Collection} size="small" />;
+            return <CollectionCard collection={attachment.obj} size="sm" />;
         case "song":
             return (
                 <SongContainer
-                    collectionSong={attachment.obj as CollectionSong}
+                    collectionSong={attachment.obj}
                     size={size}
-                    showImage={size !== "compact"}
+                    showImage={size !== "sm"}
                 />
             );
         case "user":
-            return <UserCard user={attachment.obj as BaseUser} size="small" />;
-        default:
-            return null;
+            return <UserCard user={attachment.obj} size="sm" />;
     }
 }

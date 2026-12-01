@@ -1,40 +1,31 @@
 import { MediaThumbnail } from "@/features/common/MediaThumbnail.tsx";
 import { useCalculateSongPosMs } from "@/features/playback/hooks/useCalculateSongPosMs.ts";
-import {
-    PlaybackContext,
-    PlayerControllerContext,
-} from "@/features/playback/providers/playbackContext.ts";
+import { usePlayback } from "@/features/playback/hooks/usePlayback.ts";
+import { usePlayerController } from "@/features/playback/hooks/usePlayerController.ts";
 import { ChangeActiveDeviceDropdown } from "@/features/player/ChangeActiveDeviceDropdown.tsx";
 import { useVolume } from "@/features/player/hooks/useVolume.ts";
 import { PlayerPlayButton } from "@/features/player/PlayerPlayButton.tsx";
-import { useQueueNext, useQueuePrev } from "@/features/song-queue/hooks/useQueueAPI.ts";
+import { useQueueNext, useQueuePrev } from "@/features/song-queue/api/mutations.ts";
 import { useNavigateToSongAlbum } from "@/features/songs/hooks/useNavigateToSongAlbum.ts";
-import { Button } from "@/features/ui/button";
-import { Slider } from "@/features/ui/slider";
-import { IconTooltip } from "@/features/ui/tooltip";
+import { Button } from "@/features/ui/button.tsx";
+import { Slider } from "@/features/ui/slider.tsx";
+import { IconTooltip, OverflowTooltip } from "@/features/ui/tooltip.tsx";
 import { AuthorLinks } from "@/features/user/components/AuthorLinks.tsx";
 import { formatDuration } from "@/utils/formatDuration.ts";
-import { ListMusic, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
-import React, { useCallback, useContext, useState } from "react";
+import { ListMusic, MessageCircle, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 
 interface PlayerBarProps {
-    setIsQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    onToggleQueue: () => void;
     isMutedFallback: boolean;
-    onUnmute: () => Promise<void>;
-    setUserVolume: (value: number) => void;
+    onUnmute: () => void;
 }
-export function PlayerBar({
-    setIsQueueOpen,
-    isMutedFallback,
-    onUnmute,
-    setUserVolume,
-}: PlayerBarProps) {
-    const { playbackState, totalDuration } = useContext(PlaybackContext);
-    const controller = useContext(PlayerControllerContext);
+export function PlayerBar({ onToggleQueue, isMutedFallback, onUnmute }: PlayerBarProps) {
+    const { playbackState } = usePlayback();
+    const controller = usePlayerController();
     const playingCollectionSong = playbackState?.collectionSong;
-    const { volume, setVolume, handleVolumeCommit, handleMuteToggle } = useVolume({
-        setUserVolume,
-    });
+    const { volume, setVolume, handleVolumeCommit, handleMuteToggle } = useVolume();
     const [seekDraftMs, setSeekDraftMs] = useState<number | null>(null);
     const nextMutation = useQueueNext();
     const prevMutation = useQueuePrev();
@@ -54,6 +45,9 @@ export function PlayerBar({
     );
 
     const playingSong = playingCollectionSong?.song;
+    // be has 0 as duration when ffprobe fails to find out the real one
+    const durationMs = playingSong?.duration_ms ?? 0;
+    const hasDuration = durationMs > 0;
 
     return (
         <div className="flex h-20 items-center border-t border-foreground bg-card px-4 py-2">
@@ -66,13 +60,15 @@ export function PlayerBar({
                             className="size-14 shrink-0 border-2 border-foreground"
                         />
                         <div className="flex min-w-0 flex-col">
-                            <button
-                                type="button"
-                                onClick={() => void navigateToAlbum(playingCollectionSong.uuid)}
-                                className="cursor-pointer truncate bg-transparent p-0 text-left text-sm font-bold hover:underline"
-                            >
-                                {playingSong.title}
-                            </button>
+                            <OverflowTooltip label={playingSong.title}>
+                                <button
+                                    type="button"
+                                    onClick={() => void navigateToAlbum(playingSong.uuid)}
+                                    className="cursor-pointer truncate bg-transparent p-0 text-left text-sm font-bold hover:underline"
+                                >
+                                    {playingSong.title}
+                                </button>
+                            </OverflowTooltip>
                             <AuthorLinks
                                 authors={playingCollectionSong.song.authors}
                                 className="text-xs text-muted-foreground"
@@ -85,25 +81,39 @@ export function PlayerBar({
                     {playingCollectionSong && (
                         <div className="flex max-w-[350px] min-w-0 basis-1/2 items-center gap-1">
                             <span className="text-right text-xs">{formatDuration(displayMs)}</span>
-                            <Slider
-                                value={[displayMs / 1000]}
-                                min={0}
-                                max={totalDuration || 100}
-                                step={1}
-                                onValueChange={handleSeek}
-                                onValueCommit={handleSeekCommit}
-                                className="flex-1 cursor-pointer"
-                            />
-                            <span className="text-xs">{formatDuration(totalDuration * 1000)}</span>
+                            {hasDuration && (
+                                <>
+                                    <Slider
+                                        value={[displayMs / 1000]}
+                                        min={0}
+                                        max={durationMs / 1000}
+                                        step={1}
+                                        onValueChange={handleSeek}
+                                        onValueCommit={handleSeekCommit}
+                                        className="flex-1 cursor-pointer"
+                                    />
+                                    <span className="text-xs">{formatDuration(durationMs)}</span>
+                                </>
+                            )}
                         </div>
                     )}
 
                     <div className="flex items-center gap-1">
-                        <Button onClick={() => prevMutation.mutate()} variant="ghost" size="icon">
+                        <Button
+                            onClick={() => prevMutation.mutate()}
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Previous"
+                        >
                             <SkipBack className="size-5" strokeWidth="2" />
                         </Button>
                         <PlayerPlayButton />
-                        <Button onClick={() => nextMutation.mutate()} variant="ghost" size="icon">
+                        <Button
+                            onClick={() => nextMutation.mutate()}
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Next"
+                        >
                             <SkipForward className="size-5" strokeWidth="2" />
                         </Button>
                         {isMutedFallback && (
@@ -111,7 +121,7 @@ export function PlayerBar({
                             // available when playback started
                             // the unmute click is the fallback builds the AudioContext
                             <Button
-                                onClick={() => void onUnmute()}
+                                onClick={onUnmute}
                                 variant="ghost"
                                 size="icon"
                                 title="Tap to unmute on this device"
@@ -126,6 +136,7 @@ export function PlayerBar({
                         <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={volume === 0 ? "Unmute" : "Mute"}
                             onClick={handleMuteToggle}
                             className="shrink-0"
                         >
@@ -143,12 +154,22 @@ export function PlayerBar({
                         />
                     </div>
 
+                    {playingSong && (
+                        <IconTooltip label="Show Comments" side="top">
+                            <Button variant="ghost" size="icon" aria-label="Show Comments" asChild>
+                                <Link to={`/songs/${playingSong.uuid}/comments`}>
+                                    <MessageCircle />
+                                </Link>
+                            </Button>
+                        </IconTooltip>
+                    )}
+
                     <IconTooltip label="Queue" side="top">
                         <Button
                             variant="ghost"
                             size="icon"
                             aria-label="Queue"
-                            onClick={() => setIsQueueOpen((prev: boolean) => !prev)}
+                            onClick={onToggleQueue}
                         >
                             <ListMusic />
                         </Button>

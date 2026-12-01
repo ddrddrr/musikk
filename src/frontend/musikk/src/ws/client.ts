@@ -1,17 +1,25 @@
 interface ServerEvent {
-    event: string;
-    payload: any;
+    event?: unknown;
+    payload?: unknown;
 }
 
 interface UserAction {
     action: string;
-    payload: any;
+    payload: unknown;
 }
 
-type MessageHandler = (payload: any) => void;
+type MessageHandler = (payload: unknown) => void;
 
 const RECONNECT_BASE_DELAY_MS = 500;
 const RECONNECT_MAX_DELAY_MS = 30000;
+
+function runHandler(handler: () => void, kind: string) {
+    try {
+        handler();
+    } catch (error) {
+        console.error(`WS Error in ${kind} handler:`, error);
+    }
+}
 
 export class WSClient {
     private ws: WebSocket | null = null;
@@ -21,9 +29,9 @@ export class WSClient {
     private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 
     private listeners = new Map<string, Set<MessageHandler>>();
-    private pendingMessages: string[] = [];
     private topicSubscriptions = new Map<string, number>();
     private openHandlers = new Set<() => void>();
+    private closeHandlers = new Set<() => void>();
 
     constructor(url: string) {
         this.url = url;
@@ -44,41 +52,35 @@ export class WSClient {
         }
 
         console.debug(`WS connecting to ${this.url}`);
-        this.ws = new WebSocket(this.url);
+        const socket = new WebSocket(this.url);
+        this.ws = socket;
 
-        this.ws.onopen = () => {
+        socket.onopen = () => {
+            if (this.ws !== socket) return;
             console.debug("WS conn established");
             this.currReconnects = 0;
 
             for (const topic of this.topicSubscriptions.keys()) {
-                this.ws?.send(JSON.stringify({ action: "subscribe", payload: { topic } }));
+                socket.send(JSON.stringify({ action: "subscribe", payload: { topic } }));
             }
 
             for (const handler of this.openHandlers) {
-                try {
-                    handler();
-                } catch (error) {
-                    console.error("WS Error in open handler:", error);
-                }
+                runHandler(handler, "open");
             }
-
-            if (this.pendingMessages.length > 0) {
-                console.debug(`WS Flushing ${this.pendingMessages.length} pending messages`);
-            }
-            this.flush();
         };
 
-        this.ws.onmessage = (e) => {
-            let data: ServerEvent;
+        socket.onmessage = (e: MessageEvent<string>) => {
+            if (this.ws !== socket) return;
+            let data: ServerEvent | null;
             try {
-                data = JSON.parse(e.data);
+                data = JSON.parse(e.data) as ServerEvent | null;
             } catch {
                 console.debug("WS Invalid JSON payload:", e.data);
                 return;
             }
 
             const eventType = data?.event;
-            if (!eventType) {
+            if (typeof eventType !== "string" || !eventType) {
                 console.debug("WS Received message without event type:", data);
                 return;
             }
@@ -99,11 +101,13 @@ export class WSClient {
             }
         };
 
-        this.ws.onerror = (e) => {
+        socket.onerror = (e) => {
+            if (this.ws !== socket) return;
             console.error("WS Connection error", e);
         };
 
-        this.ws.onclose = (event) => {
+        socket.onclose = (event) => {
+            if (this.ws !== socket) return;
             const reason = event.reason || "No reason provided";
             console.debug(`WS Connection closed (code: ${event.code}, reason: ${reason})`);
             this.ws = null;
@@ -113,6 +117,9 @@ export class WSClient {
             }
 
             this.scheduleReconnect();
+            for (const handler of this.closeHandlers) {
+                runHandler(handler, "close");
+            }
         };
     }
 
@@ -168,51 +175,32 @@ export class WSClient {
         this.ws = null;
     }
 
+    // an action sent while the connection is down is dropped, because after the reconnect
+    // it may be stale, e.g. a pause clicked minutes ago would pause a song started since then
     send({ action, payload }: UserAction) {
-        this.pendingMessages.push(JSON.stringify({ action, payload }));
-        this.flush();
-    }
-
-    // send bypassing the pendingMessages queue, if ws is open
-    // otherwise drop the payload
-    sendIfOpen({ action, payload }: UserAction) {
         const ws = this.ws;
-        if (ws?.readyState !== WebSocket.OPEN) return;
-        ws.send(JSON.stringify({ action, payload }));
-    }
-
-    // the invariant is that the pendingMessages arr is empty before we call send()
-    // and after onopen (in connect)
-    private flush() {
-        const ws = this.ws;
-        if (ws?.readyState !== WebSocket.OPEN) return;
-        while (this.pendingMessages.length > 0) {
-            ws.send(this.pendingMessages.shift()!);
+        if (ws?.readyState !== WebSocket.OPEN) {
+            console.debug(`WS Dropped action '${action}', the connection is not open`);
+            return;
         }
-    }
-
-    // used e.g. by subscribeTopic
-    // because we need create the sub immediatelly and increment the sub count
-    // otherwise we can re-subscribe if there are a lot of pending messages
-    // and another sub request comes in
-    // (checks that there are no subs since the sub req is queued -> queues again)
-    private sendNow(action: UserAction) {
-        const ws = this.ws;
-        if (ws?.readyState !== WebSocket.OPEN) return;
-        ws.send(JSON.stringify(action));
+        ws.send(JSON.stringify({ action, payload }));
     }
 
     onOpen(handler: () => void): () => void {
         this.openHandlers.add(handler);
         if (this.isOpen()) {
-            try {
-                handler();
-            } catch (error) {
-                console.error("WS Error in open handler:", error);
-            }
+            runHandler(handler, "open");
         }
         return () => {
             this.openHandlers.delete(handler);
+        };
+    }
+
+    // runs when the connection drops and a reconnect is scheduled, not on a manual close
+    onClose(handler: () => void): () => void {
+        this.closeHandlers.add(handler);
+        return () => {
+            this.closeHandlers.delete(handler);
         };
     }
 
@@ -221,14 +209,14 @@ export class WSClient {
         this.topicSubscriptions.set(topic, count + 1);
 
         if (count === 0) {
-            this.sendNow({ action: "subscribe", payload: { topic } });
+            this.send({ action: "subscribe", payload: { topic } });
         }
 
         return () => {
             const current = this.topicSubscriptions.get(topic) ?? 0;
             if (current <= 1) {
                 this.topicSubscriptions.delete(topic);
-                this.sendNow({ action: "unsubscribe", payload: { topic } });
+                this.send({ action: "unsubscribe", payload: { topic } });
             } else {
                 this.topicSubscriptions.set(topic, current - 1);
             }
@@ -237,18 +225,19 @@ export class WSClient {
 
     // returns a func that should be called in useEffect, since we need to clear
     // the listener list eventually, otherwise there'll be a memory leak
-    subscribe(event: string, handler: MessageHandler): () => void {
+    subscribe<T>(event: string, handler: (payload: T) => void): () => void {
         let listeners = this.listeners.get(event);
         if (!listeners) {
             listeners = new Set();
             this.listeners.set(event, listeners);
         }
-        listeners.add(handler);
+        const messageHandler = handler as MessageHandler;
+        listeners.add(messageHandler);
 
         console.debug(`WS Subscribed to event '${event}'`);
 
         return () => {
-            listeners?.delete(handler);
+            listeners?.delete(messageHandler);
             if (listeners && listeners.size === 0) {
                 this.listeners.delete(event);
                 console.debug(`WS Unsubscribed from event '${event}'`);

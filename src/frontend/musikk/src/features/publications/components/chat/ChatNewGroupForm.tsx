@@ -13,10 +13,9 @@ import {
 } from "@/features/ui/form.tsx";
 import { Input } from "@/features/ui/input.tsx";
 import { UserAvatar } from "@/features/user/components/UserAvatar.tsx";
-import { UserConnectionsContext } from "@/features/user/providers/userConnectionsContext.tsx";
+import { useMyConnections } from "@/features/user/hooks/useMyConnections.ts";
 import { cn } from "@/lib/utils.ts";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useContext } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -34,7 +33,7 @@ interface ChatNewGroupFormProps {
 
 export function ChatNewGroupForm({ onSuccess, onCancel }: ChatNewGroupFormProps) {
     const userUUID = useUserUUID();
-    const { friends } = useContext(UserConnectionsContext);
+    const { friends } = useMyConnections();
     const createChatMutation = useCreateChat();
 
     const form = useForm<ChatNewGroupFormData>({
@@ -57,8 +56,6 @@ export function ChatNewGroupForm({ onSuccess, onCancel }: ChatNewGroupFormProps)
     };
 
     const onSubmit = (data: ChatNewGroupFormData) => {
-        if (!userUUID) return;
-
         createChatMutation.mutate(
             {
                 userUUID,
@@ -78,7 +75,7 @@ export function ChatNewGroupForm({ onSuccess, onCancel }: ChatNewGroupFormProps)
         );
     };
 
-    if (!friends || friends.length === 0) {
+    if (friends.length === 0) {
         return (
             <div className="flex flex-col items-center gap-4">
                 <EmptyState message="No friends to create a group with yet" />
@@ -96,7 +93,10 @@ export function ChatNewGroupForm({ onSuccess, onCancel }: ChatNewGroupFormProps)
             <h2 className="mb-4 text-xl font-bold">Create Group Chat</h2>
 
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+                <form
+                    onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
+                    className="flex flex-col gap-4"
+                >
                     <FormField
                         name="title"
                         render={({ field }) => (

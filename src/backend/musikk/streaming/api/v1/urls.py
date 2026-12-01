@@ -7,10 +7,10 @@ from streaming.api.v1.views.collections import (
     AlbumBySongView,
     CollectionAddLikedView,
     CollectionListCreateView,
-    CollectionRemoveSong,
+    CollectionRemoveSongView,
     CollectionRetrieveUpdateView,
     CollectionRetrieveView,
-    CollectionSongCreateView,
+    CollectionSongListCreateView,
     UserLibraryView,
 )
 from streaming.api.v1.views.profile import (
@@ -19,18 +19,16 @@ from streaming.api.v1.views.profile import (
     StreamingProfileRetrieveView,
 )
 from streaming.api.v1.views.song_queue import (
-    MoveContextToQueueView,
     PlayerClearView,
     PlayerNextView,
     PlayerPlayCollectionView,
     PlayerPlaySongView,
     PlayerPrevView,
-    PlayerStateRetrieveView,
     QueueAddCollectionView,
     QueueAddSongView,
     QueueAppendRandomSongsView,
     QueueRemoveItemView,
-    QueueReorderView,
+    StoredPlaybackStateRetrieveView,
 )
 from streaming.api.v1.views.songs import (
     CollectionSongRetrieveView,
@@ -49,7 +47,11 @@ song_urls = [
         CollectionSongRetrieveView.as_view(),
         name="song-retrieve",
     ),
-    path("songs/<uuid:uuid>/album", AlbumBySongView.as_view(), name="album-by-song"),
+    path(
+        "songs/<uuid:song_uuid>/album",
+        AlbumBySongView.as_view(),
+        name="album-by-song",
+    ),
     path(
         "songs/<uuid:collection_song_uuid>/collections",
         SongUserCollections.as_view(),
@@ -63,13 +65,13 @@ collection_urls = [
     ),
     path(
         "collections/<uuid:collection_uuid>/songs",
-        CollectionSongCreateView.as_view(),
-        name="collection-song-create",
+        CollectionSongListCreateView.as_view(),
+        name="collection-song-list-create",
     ),
     # TODO: make a single path and route by http methods as usual
     path(
-        "collections/<uuid:collection_uuid>/songs/<uuid:song_uuid>/remove",
-        CollectionRemoveSong.as_view(),
+        "collections/<uuid:collection_uuid>/songs/<uuid:collection_song_uuid>/remove",
+        CollectionRemoveSongView.as_view(),
         name="collection-remove-song",
     ),
     path(
@@ -95,7 +97,11 @@ collection_urls = [
 ]
 
 song_queue_urls = [
-    path("song-queue", PlayerStateRetrieveView.as_view(), name="song-queue-retrieve"),
+    path(
+        "song-queue",
+        StoredPlaybackStateRetrieveView.as_view(),
+        name="song-queue-retrieve",
+    ),
     path(
         "song-queue/add-song/<uuid:uuid>",
         QueueAddSongView.as_view(),
@@ -141,16 +147,6 @@ song_queue_urls = [
         "song-queue/shift-head/<uuid:uuid>",
         PlayerNextView.as_view(),
         name="song-queue-shift-head-to",
-    ),
-    path(
-        "song-queue/reorder",
-        QueueReorderView.as_view(),
-        name="song-queue-reorder",
-    ),
-    path(
-        "song-queue/move-to-queue",
-        MoveContextToQueueView.as_view(),
-        name="song-queue-move-to-queue",
     ),
 ]
 

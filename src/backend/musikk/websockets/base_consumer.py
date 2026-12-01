@@ -1,15 +1,14 @@
-from collections.abc import Callable
 from logging import getLogger
 
 from asgiref.sync import async_to_sync as atos
 from channels.generic.websocket import JsonWebsocketConsumer
-from social.ws import TypingWSActionHandler
-from streaming.ws.action_handlers.device import DeviceWSActionHandler
-from streaming.ws.action_handlers.playback import PlaybackWSActionHandler
+from social.ws import TypingWSActionService
+from streaming.ws.action_services.device import DeviceWSActionService
+from streaming.ws.action_services.playback import PlaybackWSActionService
 
-from websockets.action_handler import WSActionHandler
+from websockets.action_service import WSAction, WSActionService
 from websockets.event_helpers import user_group
-from websockets.topics import TopicWSActionHandler
+from websockets.topics import TopicWSActionService
 
 logger = getLogger(__name__)
 
@@ -33,11 +32,11 @@ class BaseConsumer(JsonWebsocketConsumer):
           - { "event": "chat.message", "payload": { "messages": [...] } }
     """
 
-    action_handler_classes: list[type[WSActionHandler]] = [
-        DeviceWSActionHandler,
-        PlaybackWSActionHandler,
-        TopicWSActionHandler,
-        TypingWSActionHandler,
+    action_service_classes: list[type[WSActionService]] = [
+        DeviceWSActionService,
+        PlaybackWSActionService,
+        TopicWSActionService,
+        TypingWSActionService,
     ]
 
     def __init__(self, *args, **kwargs):
@@ -46,13 +45,13 @@ class BaseConsumer(JsonWebsocketConsumer):
         self.user_uuid = None
         self.group_name = None
         self.device_id: str | None = None
-        # this was defined in TopicWSActionHandler, but lifted here because TypingWSActionHandler (and mb others in the future)
+        # this was defined in TopicWSActionService, but lifted here because TypingWSActionService (and mb others in the future)
         # use it as an auth cache instead of re-hitting the DB (in case of typing stuff would be expensive)
         # this is not very good since it mixes subscription state with implicit auth state
         # probably rewrite in the future, but fine for now
         self.subscribed_topics: set[str] = set()
-        self._handlers: list[WSActionHandler] = []
-        self._action_map: dict[str, Callable] = {}
+        self._action_services: list[WSActionService] = []
+        self._action_map: dict[str, WSAction] = {}
 
     def connect(self):
         user = self.scope.get("user")
@@ -71,14 +70,14 @@ class BaseConsumer(JsonWebsocketConsumer):
 
         self.accept()
 
-        self._handlers = [cls(self) for cls in self.action_handler_classes]
-        for handler in self._handlers:
-            actions = handler.get_actions()
+        self._action_services = [cls(self) for cls in self.action_service_classes]
+        for service in self._action_services:
+            actions = service.get_actions()
             # each action key should be owned by exactly one handler
             # probably rewrite in the future, this shouldn't be enforced on the consumer...
             if not self._action_map.keys().isdisjoint(actions.keys()):
                 raise ValueError(
-                    f"{handler.__class__.__name__} actions already registered "
+                    f"{service.__class__.__name__} actions already registered "
                 )
             self._action_map.update(actions)
 
@@ -88,24 +87,41 @@ class BaseConsumer(JsonWebsocketConsumer):
         if self.group_name:
             atos(self.channel_layer.group_discard)(self.group_name, self.channel_name)
 
-        for handler in self._handlers:
-            handler.on_disconnect()
+        for service in self._action_services:
+            service.on_disconnect()
 
     def receive_json(self, content, **kwargs):
         logger.debug(f"Received WS event: {content}")
 
-        action = content.get("action")
-        if not action:
+        if not isinstance(content, dict):
+            self.send_error("Expected a JSON object")
+            return
+
+        action_name = content.get("action")
+        if not action_name:
             self.send_error("Missing 'action' field")
             return
 
-        payload = content.get("payload") or {}
-        handler = self._action_map.get(action)
-        if not handler:
-            self.send_error(f"Unknown action: {action}")
+        action = (
+            self._action_map.get(action_name) if isinstance(action_name, str) else None
+        )
+        if not action:
+            self.send_error(f"Unknown action: {action_name}")
             return
 
-        handler(payload)
+        serializer = action["serializer"](data=content.get("payload", {}))
+        if not serializer.is_valid():
+            if action["on_invalid"] == "error":
+                self.send_error(
+                    f"Invalid {action_name} payload: {_join_errors(serializer.errors)}"
+                )
+            else:
+                logger.debug(
+                    f"Dropped invalid {action_name} payload: {serializer.errors}"
+                )
+            return
+
+        action["handler"](serializer.validated_data)
 
     def ws_event(self, event):
         """
@@ -137,3 +153,8 @@ class BaseConsumer(JsonWebsocketConsumer):
 
     def send_error(self, message: str):
         self.send_json({"event": "error", "payload": {"message": message}})
+
+
+def _join_errors(errors: dict[str, list[str]]) -> str:
+    parts = [f"{field}: {' '.join(messages)}" for field, messages in errors.items()]
+    return " ".join(parts)

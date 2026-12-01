@@ -1,60 +1,43 @@
+import { UUID } from "@/api/types.ts";
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
 import { UserCollectionsGrid } from "@/features/collections/components/UserCollectionsGrid.tsx";
+import { CenteredSpinner } from "@/features/common/CenteredSpinner.tsx";
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
 import { UserFeed } from "@/features/publications/components/posts/UserFeed.tsx";
 import { Button } from "@/features/ui/button.tsx";
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/features/ui/dialog.tsx";
-import { Spinner } from "@/features/ui/spinner";
+import { Spinner } from "@/features/ui/spinner.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/features/ui/tabs.tsx";
-import { fetchUser } from "@/features/user/api/queries.ts";
-import { userKeys } from "@/features/user/api/queryKeys.ts";
-import { ProfileForm } from "@/features/user/components/ProfileForm.tsx";
+import { useUserDetailQuery } from "@/features/user/api/queries.ts";
+import { EditProfileDialog } from "@/features/user/components/EditProfileDialog.tsx";
 import { UserAvatar } from "@/features/user/components/UserAvatar.tsx";
 import { useFollowUser } from "@/features/user/hooks/useFollowUser.ts";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 export function ProfilePage() {
     const { uuid } = useParams<{ uuid: string }>();
+    if (!uuid) return null;
+
+    return <UserProfile key={uuid} uuid={uuid} />;
+}
+
+function UserProfile({ uuid }: { uuid: UUID }) {
     const currUserUUID = useUserUUID();
-    const [tab, setTab] = useState("posts");
     const { isFollowing, toggleFollow, isLoading: isFollowLoading } = useFollowUser(uuid);
 
     // TODO: dont fetch if current?
-    const {
-        isLoading,
-        isError,
-        data: user,
-        refetch,
-    } = useQuery({
-        queryKey: userKeys.detail(uuid!),
-        queryFn: () => fetchUser(uuid!),
-        enabled: !!uuid,
-    });
+    const { isLoading, isError, data: user, refetch } = useUserDetailQuery(uuid);
 
     const isOwnProfile = currUserUUID === uuid;
 
     if (isLoading) {
-        return (
-            <div className="flex items-center justify-center p-8">
-                <Spinner className="size-8" />
-            </div>
-        );
+        return <CenteredSpinner />;
     }
 
     if (isError) {
         return <QueryErrorBox message="Failed to load profile" onRetry={() => void refetch()} />;
     }
 
-    if (!user || !uuid) {
+    if (!user) {
         return null;
     }
 
@@ -76,31 +59,19 @@ export function ProfilePage() {
             )}
             <div className="mt-4 flex gap-2">
                 {isOwnProfile && (
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button variant="outline">Edit Profile</Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Edit Profile</DialogTitle>
-                                <DialogClose />
-                            </DialogHeader>
-
-                            <ProfileForm />
-                        </DialogContent>
-                    </Dialog>
+                    <EditProfileDialog trigger={<Button variant="outline">Edit Profile</Button>} />
                 )}
                 {!isOwnProfile && (
                     <Button
                         variant={isFollowing ? "outline" : "brand"}
-                        onClick={toggleFollow}
+                        onClick={() => void toggleFollow()}
                         disabled={isFollowLoading}
                     >
                         {isFollowLoading ? <Spinner /> : isFollowing ? "Following" : "Follow"}
                     </Button>
                 )}
             </div>
-            <Tabs value={tab} onValueChange={setTab} className="mt-8 flex w-full flex-col">
+            <Tabs defaultValue="posts" className="mt-8 flex w-full flex-col">
                 <div className="border-b border-border px-6 py-4">
                     <TabsList className="rounded-sm">
                         <TabsTrigger value="posts">Posts</TabsTrigger>

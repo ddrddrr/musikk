@@ -1,14 +1,9 @@
-import { URL } from "@/api/types.ts";
-import { BaseModel } from "@/features/common/types.ts";
+import { ApiSchemas } from "@/api/types.ts";
 import { z } from "zod";
 
-export interface BaseUser extends BaseModel {
-    kind?: "user";
-    display_name: string;
-    avatar: URL;
-    bio: string;
-    is_artist: boolean;
-}
+export type BaseUser = ApiSchemas["BaseUser"] & { kind?: "user" };
+
+export type CurrentUser = ApiSchemas["BaseMe"];
 
 export const ProfileFormSchema = z.object({
     display_name: z

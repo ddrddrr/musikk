@@ -1,49 +1,37 @@
 import { EmptyState } from "@/features/common/EmptyState.tsx";
-import { NotificationListParams } from "@/features/notifications/queries.ts";
+import { NotificationCard } from "@/features/notifications/NotificationCard.tsx";
 import {
-    IChatMessageNotification,
-    IFollowerNotification,
-    IReplyNotification,
+    ChatMessageNotification,
+    FollowerNotification,
+    NotificationList,
+    ReplyNotification,
 } from "@/features/notifications/types.ts";
-import { Button } from "@/features/ui/button.tsx";
-import { PopoverClose } from "@/features/ui/popover.tsx";
-import { useAuth } from "@/hooks/useAuth.ts";
-import { cn } from "@/lib/utils.ts";
-import { formatDateTime } from "@/utils/formatDate.ts";
-import { memo } from "react";
-import { useNavigate } from "react-router-dom";
 
 interface NotificationOverlayProps {
-    notifications: NotificationListParams;
+    notifications: NotificationList;
 }
+
+type TaggedNotification =
+    | (ReplyNotification & { _type: "reply" })
+    | (FollowerNotification & { _type: "follower" })
+    | (ChatMessageNotification & { _type: "chat_message" });
+
+function replyTarget(notification: ReplyNotification): string {
+    const { created_for, root_author_uuid } = notification.reply_publication;
+    switch (created_for.type) {
+        case "feed":
+            return `/users/${root_author_uuid}`;
+        case "song":
+            return `/songs/${created_for.uuid}/comments`;
+        default:
+            return `/collection/${created_for.uuid}/comments`;
+    }
+}
+
 // TODO: rewrite as different sections? replies, friend stuff, new music etc?
-export const NotificationOverlay = memo(function NotificationOverlay({
-    notifications,
-}: NotificationOverlayProps) {
-    const navigate = useNavigate();
-    const { user } = useAuth();
-
-    function handleNavigateReplyClick(notification: IReplyNotification) {
-        if (notification.reply_publication.created_for.type === "feed") {
-            void navigate(`/users/${notification.reply_publication.root_author_uuid}`);
-        } else {
-            void navigate(
-                `/collection/${notification.reply_publication.created_for.uuid}/comments`,
-            );
-        }
-    }
-
-    function handleNavigateFollowerClick(notification: IFollowerNotification) {
-        void navigate(`/users/${notification.sender.uuid}`);
-    }
-
-    function handleNavigateChatClick(notification: IChatMessageNotification) {
-        if (!user) return;
-        void navigate(`/users/${user.uuid}/chats/${notification.chat_uuid}`);
-    }
-
+export function NotificationOverlay({ notifications }: NotificationOverlayProps) {
     const { replies = [], followers = [], chat_messages = [] } = notifications;
-    const allNotifications = [
+    const allNotifications: TaggedNotification[] = [
         ...replies.map((n) => ({ ...n, _type: "reply" as const })),
         ...followers.map((n) => ({ ...n, _type: "follower" as const })),
         ...chat_messages.map((n) => ({ ...n, _type: "chat_message" as const })),
@@ -55,93 +43,57 @@ export const NotificationOverlay = memo(function NotificationOverlay({
     return (
         <div className="max-h-96 overflow-y-auto p-4 transition-opacity duration-200 ease-in-out">
             {allNotifications.map((notification) => (
-                <div
-                    key={notification.uuid}
-                    className={cn(
-                        "mb-2 rounded-sm border border-foreground p-3",
-                        notification.is_read ? "bg-muted" : "bg-highlight",
-                    )}
-                >
-                    {notification._type === "reply" && (
-                        <>
-                            <div className="text-sm font-semibold">
-                                Reply:{" "}
-                                {notification.reply_publication.author.display_name ?? "Anonymous"}
-                            </div>
-                            <div className="mt-1 text-xs break-words text-muted-foreground">
-                                {notification.orig_publication.content}
-                            </div>
-                            <div className="mt-2 text-sm break-words text-foreground">
-                                {notification.reply_publication.content}
-                            </div>
-                            <div className="mt-2 flex justify-between">
-                                <span className="text-xs text-muted-foreground">
-                                    {formatDateTime(notification.date_added)}
-                                </span>
-                                {/*asChild makes PopoverClose "become" the button (merges with it) */}
-                                <PopoverClose asChild>
-                                    <Button
-                                        variant="brand"
-                                        className="rounded-sm px-3 py-1 text-xs"
-                                        onClick={() => handleNavigateReplyClick(notification)}
-                                    >
-                                        Open
-                                    </Button>
-                                </PopoverClose>
-                            </div>
-                        </>
-                    )}
-                    {notification._type === "follower" && (
-                        <>
-                            <div className="text-sm font-semibold">
-                                New Follower: {notification.sender.display_name ?? "Anonymous"}
-                            </div>
-                            <div className="mt-2 text-sm text-foreground">
-                                @{notification.sender.display_name} started following you
-                            </div>
-                            <div className="mt-2 flex justify-between">
-                                <span className="text-xs text-muted-foreground">
-                                    {formatDateTime(notification.date_added)}
-                                </span>
-                                <PopoverClose asChild>
-                                    <Button
-                                        variant="brand"
-                                        className="px-3 py-1 text-xs"
-                                        onClick={() => handleNavigateFollowerClick(notification)}
-                                    >
-                                        View Profile
-                                    </Button>
-                                </PopoverClose>
-                            </div>
-                        </>
-                    )}
-                    {notification._type === "chat_message" && (
-                        <>
-                            <div className="text-sm font-semibold">
-                                New message:{" "}
-                                {notification.message.author.display_name ?? "Anonymous"}
-                            </div>
-                            <div className="mt-1 text-sm break-words text-foreground">
-                                {notification.message.content}
-                            </div>
-                            <div className="mt-2 flex justify-between">
-                                <span className="text-xs text-muted-foreground">
-                                    {formatDateTime(notification.date_added)}
-                                </span>
-                                <PopoverClose asChild>
-                                    <Button
-                                        variant="brand"
-                                        className="rounded-sm px-3 py-1 text-xs"
-                                        onClick={() => handleNavigateChatClick(notification)}
-                                    >
-                                        Open chat
-                                    </Button>
-                                </PopoverClose>
-                            </div>
-                        </>
-                    )}
-                </div>
+                <NotificationItem key={notification.uuid} notification={notification} />
             ))}
         </div>
     );
-});
+}
+
+function NotificationItem({ notification }: { notification: TaggedNotification }) {
+    const common = { isRead: notification.is_read, dateAdded: notification.date_added };
+
+    switch (notification._type) {
+        case "reply":
+            return (
+                <NotificationCard
+                    {...common}
+                    title={`Reply: ${notification.reply_publication.author.display_name ?? "Anonymous"}`}
+                    actionLabel="Open"
+                    actionTo={replyTarget(notification)}
+                >
+                    <div className="mt-1 text-xs break-words text-muted-foreground">
+                        {notification.orig_publication.content}
+                    </div>
+                    <div className="mt-2 text-sm break-words text-foreground">
+                        {notification.reply_publication.content}
+                    </div>
+                </NotificationCard>
+            );
+        case "follower":
+            return (
+                <NotificationCard
+                    {...common}
+                    title={`New Follower: ${notification.sender.display_name ?? "Anonymous"}`}
+                    actionLabel="View Profile"
+                    actionTo={`/users/${notification.sender.uuid}`}
+                >
+                    <div className="mt-2 text-sm text-foreground">
+                        @{notification.sender.display_name} started following you
+                    </div>
+                </NotificationCard>
+            );
+        case "chat_message":
+            return (
+                <NotificationCard
+                    {...common}
+                    title={`New message: ${notification.message.author.display_name ?? "Anonymous"}`}
+                    actionLabel="Open chat"
+                    actionTo={`/chats/${notification.chat_uuid}`}
+                >
+                    <div className="mt-1 text-sm break-words text-foreground">
+                        {notification.message.content}
+                    </div>
+                </NotificationCard>
+            );
+    }
+}

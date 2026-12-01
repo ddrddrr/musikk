@@ -1,12 +1,16 @@
+from base.openapi import NO_CONTENT_SCHEMA
+from django.conf import settings
 from django.http import HttpResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
+from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from notifications.models import FollowerNotification
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.generics import (
     RetrieveAPIView,
     RetrieveUpdateAPIView,
     get_object_or_404,
 )
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from websockets.event_helpers import send_ws_event, user_group
@@ -27,6 +31,47 @@ def csrf(request):
     return HttpResponse(status=204)
 
 
+def media_access(request):
+    """
+    Caddy calls this through forward_auth before it serves a file under /media/. Caddy serves
+    the file only on a 2xx answer and passes any other answer to the client unchanged. It is a
+    plain Django view and not a DRF one, so the API throttles do not count every audio segment.
+    """
+    if request.user.is_authenticated:
+        return HttpResponse(status=204)
+    return HttpResponse(status=401)
+
+
+@extend_schema(
+    responses=inline_serializer(
+        name="RegistrationSettings",
+        fields={"signup_password_required": serializers.BooleanField()},
+    )
+)
+class RegistrationSettingsView(APIView):
+    """
+    Tells the sign-up form whether to show the sign-up password field. The form
+    loads it before anyone has logged in, so it is open to Anonymous Users.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"signup_password_required": bool(settings.SIGNUP_PASSWORD)})
+
+
+ME_UPDATE_SCHEMA = extend_schema(
+    responses=inline_serializer(name="MeUpdated", fields={"user": BaseMeSerializer()})
+)
+
+
+@extend_schema_view(
+    get=extend_schema(
+        responses=inline_serializer(name="Me", fields={"me": BaseMeSerializer()})
+    ),
+    put=ME_UPDATE_SCHEMA,
+    patch=ME_UPDATE_SCHEMA,
+)
 class MeView(RetrieveUpdateAPIView):
     serializer_class = BaseMeSerializer
 
@@ -65,6 +110,11 @@ class UserRetrieveView(RetrieveAPIView):
 class FriendsView(APIView):
     permission_classes = [IsSelfOrFriend]
 
+    @extend_schema(
+        responses=inline_serializer(
+            name="UserFriends", fields={"friends": BaseUserSerializer(many=True)}
+        )
+    )
     def get(self, *args, **kwargs):
         user = get_object_or_404(BaseUser, uuid=kwargs["for_user_uuid"])
         self.check_object_permissions(self.request, user)
@@ -80,6 +130,11 @@ class FriendsView(APIView):
 class FollowersView(APIView):
     permission_classes = [IsSelfOrFriend]
 
+    @extend_schema(
+        responses=inline_serializer(
+            name="UserFollowers", fields={"followers": BaseUserSerializer(many=True)}
+        )
+    )
     def get(self, *args, **kwargs):
         user = get_object_or_404(BaseUser, uuid=kwargs["for_user_uuid"])
         self.check_object_permissions(self.request, user)
@@ -97,6 +152,11 @@ class FollowersView(APIView):
 class FollowedView(APIView):
     permission_classes = [IsSelfOrFriend]
 
+    @extend_schema(
+        responses=inline_serializer(
+            name="UserFollowed", fields={"followed": BaseUserSerializer(many=True)}
+        )
+    )
     def get(self, *args, **kwargs):
         user = get_object_or_404(BaseUser, uuid=kwargs["for_user_uuid"])
         self.check_object_permissions(self.request, user)
@@ -110,6 +170,7 @@ class FollowedView(APIView):
             }
         )
 
+    @NO_CONTENT_SCHEMA
     def post(self, *args, **kwargs):
         follow_user = get_object_or_404(BaseUser, uuid=kwargs["for_user_uuid"])
         user_follow, created = UserFollow.objects.get_or_create(
@@ -135,6 +196,7 @@ class FollowedView(APIView):
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @NO_CONTENT_SCHEMA
     def delete(self, *args, **kwargs):
         unfollow_user = get_object_or_404(BaseUser, uuid=kwargs["for_user_uuid"])
         user_connection = get_object_or_404(

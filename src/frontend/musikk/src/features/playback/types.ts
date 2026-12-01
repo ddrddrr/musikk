@@ -1,6 +1,6 @@
 import { CollectionSong } from "@/features/collections/types.ts";
 
-export interface IPlaybackDevice {
+export interface PlaybackDevice {
     id: string;
     name: string;
     is_active: boolean;
@@ -14,6 +14,5 @@ export interface LocalPlaybackState {
     isPlaying: boolean;
     positionMs: number;
     serverTsMs: number;
-    version: number;
-    playInstanceUuid: string;
+    currPlayItemUniqueId: string;
 }

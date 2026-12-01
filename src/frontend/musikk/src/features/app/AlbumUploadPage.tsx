@@ -1,36 +1,35 @@
-import { getErrorDetail } from "@/api/errorUtils.ts";
 import { UUID } from "@/api/types.ts";
-import { updateCollection } from "@/features/collections/api/mutations.ts";
-import { Collection } from "@/features/collections/types.ts";
+import { AlbumSongUploadSection } from "@/features/album-upload/components/AlbumSongUploadSection.tsx";
+import { useUpdateCollection } from "@/features/collections/api/mutations.ts";
+import { CollectionForm } from "@/features/collections/components/CollectionForm.tsx";
+import { useCollectionCreation } from "@/features/collections/hooks/useCollectionCreation.ts";
 import { BackButton } from "@/features/common/BackButton.tsx";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import { AlbumSongUploadSection } from "../album-upload/components/AlbumSongUploadSection.tsx";
-import { CollectionForm } from "../collections/components/CollectionForm.tsx";
-import { useCollectionCreation } from "../collections/hooks/useCollectionCreation.ts";
+import { useNavigate, useParams } from "react-router-dom";
 
 export function AlbumUploadPage() {
     const navigate = useNavigate();
-    const [albumUUID, setAlbumUUID] = useState<UUID | null>(null);
+    // the album uuid lives in the URL, so a reload of the page resumes the upload
+    const { albumUUID } = useParams<{ albumUUID: UUID }>();
 
     const { form, submit, isSubmitting } = useCollectionCreation({
         type: "album",
-        onSuccess: (collection: Collection) => {
-            setAlbumUUID(collection.uuid);
+        onSuccess: (collection) => {
+            void navigate(`/upload/${collection.uuid}`, { replace: true });
         },
     });
 
-    const publishAlbumMutation = useMutation({
-        mutationFn: (uuid: UUID) => updateCollection(uuid, { draft: false }),
-        onSuccess: (collection) => {
-            navigate(`/collection/${collection.uuid}/`);
-        },
-        onError: (error) => {
-            toast.error(getErrorDetail(error, "Failed to create album"));
-        },
-    });
+    const updateCollectionMutation = useUpdateCollection();
+
+    const publishAlbum = (collectionUUID: UUID) => {
+        updateCollectionMutation.mutate(
+            { collectionUUID, input: { draft: false } },
+            {
+                onSuccess: (collection) => {
+                    void navigate(`/collection/${collection.uuid}/`);
+                },
+            },
+        );
+    };
 
     return (
         <div className="flex-1 overflow-y-auto bg-brand p-4">
@@ -64,8 +63,9 @@ export function AlbumUploadPage() {
                                 Add and upload all songs before creating the album.
                             </p>
                             <AlbumSongUploadSection
+                                key={albumUUID}
                                 albumUUID={albumUUID}
-                                onComplete={() => publishAlbumMutation.mutate(albumUUID)}
+                                onComplete={() => publishAlbum(albumUUID)}
                             />
                         </>
                     )}

@@ -1,18 +1,16 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDebounce } from "use-debounce";
 
 import { EmptyState } from "@/features/common/EmptyState.tsx";
-import { Spinner } from "@/features/ui/spinner";
+import { Spinner } from "@/features/ui/spinner.tsx";
 
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
-import { performSearch } from "@/features/search/queries";
-import { searchKeys } from "@/features/search/queryKeys.ts";
-import { Input } from "@/features/ui/input";
+import { useSearchResults } from "@/features/search/api/queries.ts";
+import { Input } from "@/features/ui/input.tsx";
 
 import { CollectionCard } from "@/features/collections/components/CollectionCard.tsx";
 import { Collection } from "@/features/collections/types.ts";
-import { SearchItem } from "@/features/search/types.ts";
+import { AttachmentObj } from "@/features/publications/types.ts";
 import { SongCard } from "@/features/songs/components/SongCard.tsx";
 import { SongContainer } from "@/features/songs/components/SongContainer.tsx";
 import { UserCard } from "@/features/user/components/UserCard.tsx";
@@ -21,7 +19,7 @@ import { BaseUser } from "@/features/user/types.ts";
 const QUERY_TIMEOUT = 300; // ms
 
 interface SearchWindowProps {
-    onItemSelect?: (obj: SearchItem) => void;
+    onItemSelect?: (obj: AttachmentObj) => void;
     songMode?: "container" | "card";
 }
 
@@ -29,12 +27,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
     const [query, setQuery] = useState("");
     const [debouncedQuery] = useDebounce(query, QUERY_TIMEOUT);
 
-    const { isSuccess, error, data, refetch, isPlaceholderData } = useQuery({
-        queryKey: searchKeys.result(debouncedQuery),
-        queryFn: () => performSearch(debouncedQuery),
-        enabled: !!debouncedQuery.trim(),
-        placeholderData: keepPreviousData,
-    });
+    const { isSuccess, error, data, refetch, isPlaceholderData } = useSearchResults(debouncedQuery);
 
     const shouldShowResults = debouncedQuery.trim().length > 0 && isSuccess;
 
@@ -53,7 +46,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
                             <SongContainer
                                 key={song.uuid}
                                 collectionSong={song}
-                                size="compact"
+                                size="sm"
                                 className={onItemSelect ? "cursor-pointer" : undefined}
                             />
                         ) : (
@@ -61,7 +54,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
                                 key={song.uuid}
                                 collectionSong={song}
                                 onClick={onItemSelect}
-                                size={"small"}
+                                size="sm"
                             />
                         );
                     })}
@@ -81,7 +74,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
                         <CollectionCard
                             key={collection.uuid}
                             collection={collection}
-                            size="small"
+                            size="sm"
                             onClick={onItemSelect}
                         />
                     ))}
@@ -98,7 +91,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
                 <h3 className="mb-2 text-sm font-semibold">{label}</h3>
                 <div className="grid grid-cols-2 gap-2">
                     {items.map((user) => (
-                        <UserCard key={user.uuid} user={user} size="small" onClick={onItemSelect} />
+                        <UserCard key={user.uuid} user={user} size="sm" onClick={onItemSelect} />
                     ))}
                 </div>
             </div>

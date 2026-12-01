@@ -1,65 +1,55 @@
-import { PlayerControllerContext } from "@/features/playback/providers/playbackContext.ts";
-import { useSeekAction, useSyncAction } from "@/features/playback/ws/actionHooks.ts";
-import { useQueueNext } from "@/features/song-queue/hooks/useQueueAPI.ts";
-import { useContext, useEffect, useState } from "react";
+import { useAuth } from "@/features/auth/hooks/useAuth.ts";
+import { usePlayerController } from "@/features/playback/hooks/usePlayerController.ts";
+import {
+    useActiveDeviceReportAction,
+    useSetPlaybackAction,
+} from "@/features/playback/ws/actionHooks.ts";
+import { useQueueNext } from "@/features/song-queue/api/mutations.ts";
+import { useEffect, useState } from "react";
 
 interface UsePlayerOptions {
     audioRef: React.RefObject<HTMLAudioElement | null>;
-    ensureAudioPipeline: () => void;
-    fadeIn: (durationMs?: number) => void;
-    fadeOut: (durationMs?: number) => Promise<void>;
-    onDurationChange?: (duration: number) => void;
 }
 
 interface UsePlayerReturn {
-    handleLoadedMetadata: () => void;
     handleOnEnded: () => void;
+    handleAudioStateChange: () => void;
     isMutedFallback: boolean;
-    unmute: () => Promise<void>;
+    unmute: () => void;
 }
 
-export function usePlayer({
-    audioRef,
-    ensureAudioPipeline,
-    fadeIn,
-    fadeOut,
-    onDurationChange,
-}: UsePlayerOptions): UsePlayerReturn {
-    const controller = useContext(PlayerControllerContext);
-    const sendSync = useSyncAction();
-    const sendSeek = useSeekAction();
+export function usePlayer({ audioRef }: UsePlayerOptions): UsePlayerReturn {
+    const controller = usePlayerController();
+    const { user } = useAuth();
+    const isNormalizationEnabled = user?.loudness_normalization ?? true;
+    const sendActiveDeviceReport = useActiveDeviceReportAction();
+    const sendSet = useSetPlaybackAction();
     const { mutate: nextMutate } = useQueueNext();
     const [isMutedFallback, setIsMutedFallback] = useState(false);
 
     useEffect(() => {
         controller.setHandlers({
-            fadeIn,
-            fadeOut,
-            sendSync,
-            sendSeek,
-            onMutedFallbackChange: setIsMutedFallback,
+            sendActiveDeviceReport,
+            sendSet,
             onSongEnd: () => nextMutate(),
         });
-    }, [controller, fadeIn, fadeOut, sendSync, sendSeek, nextMutate]);
+    }, [controller, sendActiveDeviceReport, sendSet, nextMutate]);
+
+    useEffect(() => {
+        controller.setLoudnessNormalization(isNormalizationEnabled);
+    }, [controller, isNormalizationEnabled]);
 
     useEffect(() => {
         const audio = audioRef.current;
         if (!audio) return;
-        controller.init(audio);
+        controller.init(audio, { onMutedFallbackChange: setIsMutedFallback });
         return () => controller.destroy();
     }, [audioRef, controller]);
 
-    function handleLoadedMetadata() {
-        const audio = audioRef.current;
-        if (audio) {
-            onDurationChange?.(audio.duration);
-        }
-    }
-
     return {
-        handleLoadedMetadata,
         handleOnEnded: () => controller.handleEnded(),
+        handleAudioStateChange: () => controller.handleAudioStateChange(),
         isMutedFallback,
-        unmute: () => controller.unmute(ensureAudioPipeline),
+        unmute: () => controller.unmute(),
     };
 }

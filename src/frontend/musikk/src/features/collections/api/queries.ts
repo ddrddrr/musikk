@@ -1,48 +1,56 @@
 import { api_client } from "@/api/axiosConf.ts";
-import { PaginatedRes, UUID } from "@/api/types.ts";
+import { ApiSchemas, PaginatedRes, UUID } from "@/api/types.ts";
 import { CollectionURLs } from "@/features/collections/api/endpoints.ts";
 import { collectionKeys } from "@/features/collections/api/queryKeys.ts";
-import { Collection, CollectionDetailed, CollectionType } from "@/features/collections/types.ts";
-import { ConnectionType } from "@/features/user/types.ts";
+import {
+    Collection,
+    CollectionDetailed,
+    CollectionListParams,
+    CollectionType,
+} from "@/features/collections/types.ts";
 import { useQuery } from "@tanstack/react-query";
 
-export interface CollectionListParams {
-    type?: CollectionType;
-    connection?: ConnectionType;
-    author?: string;
-    limit?: number;
-    offset?: number;
-}
-
-export async function fetchCollections(
-    params?: CollectionListParams,
-): Promise<PaginatedRes<Collection>> {
+async function fetchCollections(params?: CollectionListParams): Promise<PaginatedRes<Collection>> {
     const res = await api_client.get<PaginatedRes<Collection>>(CollectionURLs.collectionList, {
         params,
     });
     return res.data;
 }
 
-interface FetchUserLibraryParams {
-    history: Collection;
-    liked_songs: Collection;
-    created_collections: Collection[];
-    liked_collections: Collection[];
+const LATEST_COLLECTIONS_STALE_TIME_MS = 30_000;
+
+function collectionResults(data: PaginatedRes<Collection>): Collection[] {
+    return data.results;
 }
 
-export async function fetchUserLibrary(userUUID: UUID): Promise<FetchUserLibraryParams> {
-    const response = await api_client.get(CollectionURLs.userLibrary(userUUID));
+export function useLatestCollections(params: CollectionListParams) {
+    return useQuery({
+        queryKey: collectionKeys.latest(params),
+        queryFn: () => fetchCollections(params),
+        select: collectionResults,
+        staleTime: LATEST_COLLECTIONS_STALE_TIME_MS,
+    });
+}
+
+export function useCollectionsByAuthorQuery(authorUUID: UUID, type: CollectionType) {
+    return useQuery({
+        queryKey: collectionKeys.byAuthor(authorUUID, type),
+        queryFn: () => fetchCollections({ author: authorUUID, type }),
+    });
+}
+
+export async function fetchUserLibrary(userUUID: UUID): Promise<ApiSchemas["UserLibrary"]> {
+    const response = await api_client.get<ApiSchemas["UserLibrary"]>(
+        CollectionURLs.userLibrary(userUUID),
+    );
     return response.data;
 }
 
-export async function fetchCollectionDetailed(collectionUUID: string): Promise<CollectionDetailed> {
-    const response = await api_client.get(CollectionURLs.collectionDetail(collectionUUID));
+async function fetchCollectionDetailed(collectionUUID: string): Promise<CollectionDetailed> {
+    const response = await api_client.get<CollectionDetailed>(
+        CollectionURLs.collectionDetail(collectionUUID),
+    );
     return response.data;
-}
-
-export async function fetchCollectionBasic(collectionUUID: UUID) {
-    const res = await api_client.get(CollectionURLs.collectionRetrieve(collectionUUID));
-    return res.data;
 }
 
 export function useCollectionDetailQuery(collectionUUID: UUID) {

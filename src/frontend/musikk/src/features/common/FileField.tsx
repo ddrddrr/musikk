@@ -1,5 +1,6 @@
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/features/ui/form";
-import { Input } from "@/features/ui/input";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/features/ui/form.tsx";
+import { Input } from "@/features/ui/input.tsx";
+import { OverflowTooltip } from "@/features/ui/tooltip.tsx";
 import { cn } from "@/lib/utils.ts";
 import { useFormContext } from "react-hook-form";
 
@@ -25,8 +26,7 @@ export function FileField({
             control={control}
             name={name}
             render={({ field }) => {
-                const { value, onChange, ...rest } = field;
-                const file = value as File | undefined;
+                const file = field.value as File | undefined;
 
                 return (
                     <FormItem className={cn("min-w-0", className)}>
@@ -40,17 +40,22 @@ export function FileField({
                                     </span>
 
                                     {file?.name && (
-                                        <span className="min-w-0 flex-1 truncate text-sm">
-                                            {file.name}
-                                        </span>
+                                        <OverflowTooltip label={file.name}>
+                                            <span className="min-w-0 flex-1 truncate text-sm">
+                                                {file.name}
+                                            </span>
+                                        </OverflowTooltip>
                                     )}
 
                                     <Input
                                         type="file"
                                         accept={accept}
                                         className="hidden"
-                                        {...rest}
-                                        onChange={(e) => onChange(e.target.files?.[0])}
+                                        name={field.name}
+                                        ref={field.ref}
+                                        onBlur={field.onBlur}
+                                        disabled={field.disabled}
+                                        onChange={(e) => field.onChange(e.target.files?.[0])}
                                     />
                                 </label>
                             </div>

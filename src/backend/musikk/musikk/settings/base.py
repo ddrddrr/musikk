@@ -7,7 +7,9 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
+from celery.schedules import crontab
 from decouple import AutoConfig, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -49,8 +51,8 @@ INSTALLED_APPS = [
     ##
     "anymail",
     "django_filters",
-    "django_extensions",
     "rest_framework",
+    "drf_spectacular",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -97,10 +99,17 @@ REDIS_HOST = config("REDIS_HOST", default="localhost")
 REDIS_PORT = config("REDIS_PORT", default="6375")
 REDIS_DB = config("REDIS_DB", default="1")
 
+
+def _redis_url(db: str | int) -> str:
+    # a password with @, / or : would otherwise break the URL
+    password = quote(REDIS_PASSWORD, safe="")
+    return f"redis://:{password}@{REDIS_HOST}:{REDIS_PORT}/{db}"
+
+
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}",
+        "LOCATION": _redis_url(REDIS_DB),
     }
 }
 
@@ -109,7 +118,7 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"],
+            "hosts": [_redis_url(0)],
         },
     }
 }
@@ -129,9 +138,28 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
-    # "DEFAULT_PAGINATION_CLASS": "musikk.pagination.BaseLimitOffsetPagination",
-    "PAGE_SIZE": 10,
     "EXCEPTION_HANDLER": "base.exception_handler.musikk_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "base.openapi.MusikkAutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Musikk API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    # without it the prefix is guessed from all URLs, and the DEBUG-only URLs would change the operation ids
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    # 3.0 wraps nullable refs in allOf, which openapi-typescript reads as a subtype and drops the discriminator
+    "OAS_VERSION": "3.1.0",
+    # separate read and write components, so read-only fields are required in the read shape
+    "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "CollectionTypeEnum": "streaming.models.collections.CollectionType",
+        "SongStatusEnum": "streaming.models.songs.SongStatus",
+    },
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "base.openapi.require_response_fields",
+    ],
 }
 
 ### AUTH
@@ -159,12 +187,6 @@ ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_LOGIN_METHODS = ["email"]
 
-# Deprecated, but required in dj-rest-auth
-# see https://github.com/iMerica/dj-rest-auth/issues/685
-ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_AUTHENTICATION_METHOD = "email"
-ACCOUNT_USERNAME_REQUIRED = False
-
 ACCOUNT_EMAIL_VERIFICATION: Literal["mandatory", "none", "optional"] = config(
     "ACCOUNT_EMAIL_VERIFICATION", default="mandatory"
 )
@@ -174,7 +196,11 @@ ACCOUNT_CHANGE_EMAIL = True
 ACCOUNT_MAX_EMAIL_ADDRESSES = 2
 
 ACCOUNT_ADAPTER = "users.adapters.BaseAccountAdapter"
-ACCOUNT_RATE_LIMITS = config("ACCOUNT_RATE_LIMITS", default=True, cast=bool)
+SIGNUP_PASSWORD: str = config("SIGNUP_PASSWORD", default="")
+# allauth takes a dict of limits or False, which is wtf but okay
+ACCOUNT_RATE_LIMITS: dict[str, str] | Literal[False] = (
+    {} if config("ACCOUNT_RATE_LIMITS", default=True, cast=bool) else False
+)
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
 AUTH_PASSWORD_VALIDATORS = [
@@ -197,8 +223,10 @@ AUTH_PASSWORD_VALIDATORS = [
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5175")
 
 ### MAIL
-EMAIL_BACKEND = config(
-    "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
+# only queues the mail, the `send_email` task then sends it with EMAIL_DELIVERY_BACKEND
+EMAIL_BACKEND = "base.email.CeleryEmailBackend"
+EMAIL_DELIVERY_BACKEND = config(
+    "EMAIL_DELIVERY_BACKEND", default="django.core.mail.backends.console.EmailBackend"
 )
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="no-reply@mail.musikk.stream")
 SERVER_EMAIL = config("SERVER_EMAIL", default="server@mail.musikk.stream")
@@ -206,6 +234,8 @@ ANYMAIL = {
     "MAILGUN_API_KEY": config("MAILGUN_API_KEY", ""),
     "MAILGUN_SENDER_DOMAIN": config("MAILGUN_SENDER_DOMAIN", ""),
     "MAILGUN_API_URL": config("MAILGUN_API_URL", ""),
+    # below the soft time limit of send_email(), so slow sends which indicate an error will become a retry
+    "REQUESTS_TIMEOUT": 10,  # s
 }
 
 
@@ -250,15 +280,23 @@ AUTH_USER_MODEL = "users.BaseUser"
 UPLOAD_TMP_DIR = config(
     "UPLOAD_TMP_DIR", default=os.path.join(tempfile.gettempdir(), "musikk_uploads")
 )
+# on the same volume as the track folders under UPLOAD_TMP_DIR/songs,
+# so the upload view can move a file there instead of copying it
+FILE_UPLOAD_TEMP_DIR = os.path.join(UPLOAD_TMP_DIR, "incoming")
+# every uploaded file goes to disk, even a small one, so it has a path the upload view can move
+FILE_UPLOAD_HANDLERS = ["django.core.files.uploadhandler.TemporaryFileUploadHandler"]
 MEDIA_ROOT = config("MEDIA_ROOT", default=os.path.join(ROOT_DIR, "media"))
 # Relative to MEDIA_ROOT
 AUDIO_CONTENT_PATH = config("AUDIO_CONTENT_PATH", default="audio")
 MEDIA_URL = config("MEDIA_URL", default="media/")
 
 ### FFMPEG, Shaka-packager
-FFMPEG_BIN = config("FFMPEG_BIN", default="/usr/bin/ffmpeg")
-FFPROBE_BIN = config("FFPROBE_BIN", default="/usr/bin/ffprobe")
-SHAKA_PACKAGER_BIN = config("SHAKA_PACKAGER_BIN", default="/usr/bin/packager")
+TOOLS_BIN_DIR = ROOT_DIR / ".tools" / "bin"
+FFMPEG_BIN = config("FFMPEG_BIN", default=str(TOOLS_BIN_DIR / "ffmpeg"))
+FFPROBE_BIN = config("FFPROBE_BIN", default=str(TOOLS_BIN_DIR / "ffprobe"))
+SHAKA_PACKAGER_BIN = config(
+    "SHAKA_PACKAGER_BIN", default=str(TOOLS_BIN_DIR / "packager")
+)
 
 ### LOGS
 # TODO: improve
@@ -289,26 +327,26 @@ LOGGING = {
     },
 }
 
-### MISC
-MAX_PATH_LENGTH = os.pathconf("/", "PC_PATH_MAX")
-
 ### Celery
-# See detailed info about options here https://gist.github.com/fjsj/da41321ac96cf28a96235cb20e7236f6
+# more info on settings here https://gist.github.com/fjsj/da41321ac96cf28a96235cb20e7236f6
 
-CELERY_TASK_ALWAYS_EAGER = config("CELERY_TASK_ALWAYS_EAGER", cast=bool, default=True)
+# autodiscover_tasks finds only top-level app tasks, and the audio tasks live one package deeper
+CELERY_IMPORTS = ["streaming.audio.tasks"]
 CELERY_BROKER_URL = config(
     "CELERY_BROKER_URL",
-    default=f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/2",
+    default=_redis_url(2),
 )
-CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 700}
+# must stay above the longest task time limit (the audio task, see streaming/audio/tasks.py),
+# otherwise Redis hands the message of a task that is still running to a second worker
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 3600}  # s
 # CELERY_RESULT_BACKEND = config("CELERY_RESULT_BACKEND", default="")
 # this is setup, so the task is always finished (even if fails)
 CELERY_TASK_ACKS_LATE = config("CELERY_TASK_ACKS_LATE", cast=bool, default=True)
 CELERY_TASK_ACKS_ON_FAILURE_OR_TIMEOUT = config(
-    "CELERY_TASK_ACKS_ON_FAILURE_OR_TIMEOUT", cast=bool, default=False
+    "CELERY_TASK_ACKS_ON_FAILURE_OR_TIMEOUT", cast=bool, default=True
 )
 CELERY_TASK_REJECT_ON_WORKER_LOST = config(
-    "CELERY_TASK_REJECT_ON_WORKER_LOST", cast=bool, default=True
+    "CELERY_TASK_REJECT_ON_WORKER_LOST", cast=bool, default=False
 )
 CELERY_WORKER_PREFETCH_MULTIPLIER = config(
     "CELERY_WORKER_PREFETCH_MULTIPLIER", cast=int, default=1
@@ -323,3 +361,25 @@ CELERY_TASK_SOFT_TIME_LIMIT = config(
     "CELERY_TASK_SOFT_TIME_LIMIT", cast=int, default=540
 )
 CELERY_TASK_TIME_LIMIT = config("CELERY_TASK_TIME_LIMIT", cast=int, default=600)
+# a sep queue for audio tasks, since audio tasks block the workers for a long time
+CELERY_TASK_ROUTES = {
+    "streaming.audio.tasks.convert_audio": {"queue": "audio"},
+}
+CELERY_BEAT_SCHEDULE = {
+    "cleanup-uploads": {
+        "task": "streaming.audio.tasks.cleanup_uploads",
+        "schedule": crontab(minute=0),
+    },
+    "clear-expired-sessions": {
+        "task": "base.tasks.clear_expired_sessions",
+        "schedule": crontab(hour=3, minute=0),
+    },
+    "cleanup-orphan-images": {
+        "task": "base.tasks.cleanup_orphan_images",
+        "schedule": crontab(hour=3, minute=30),
+    },
+}
+
+
+### MISC
+MAX_PATH_LENGTH = os.pathconf("/", "PC_PATH_MAX")

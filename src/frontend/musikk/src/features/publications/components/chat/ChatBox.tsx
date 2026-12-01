@@ -1,7 +1,8 @@
 import { UUID } from "@/api/types.ts";
 import { useUserUUID } from "@/features/auth/hooks/useUserUUID.ts";
+import { CenteredSpinner } from "@/features/common/CenteredSpinner.tsx";
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
-import { useChatDetail } from "@/features/publications/api/queries.ts";
+import { useChatDetail, useChatMessages } from "@/features/publications/api/queries.ts";
 import { ChatHeader } from "@/features/publications/components/chat/ChatHeader.tsx";
 import { ChatMessageForm } from "@/features/publications/components/chat/ChatMessageForm.tsx";
 import { ChatMessageList } from "@/features/publications/components/chat/ChatMessageList.tsx";
@@ -11,11 +12,13 @@ import { TypingIndicator } from "@/features/publications/components/TypingIndica
 import { useAutoScrollToBottom } from "@/features/publications/hooks/useAutoScrollToBottom.ts";
 import { useChatWsEvents } from "@/features/publications/hooks/useChatWsEvents.ts";
 import { useNewMessagesIndicator } from "@/features/publications/hooks/useNewMessagesIndicator.ts";
-import { useChatMessagesFlat } from "@/features/publications/hooks/usePublicationsInfiniteFlat.ts";
 import { useScrollAnchor } from "@/features/publications/hooks/useScrollAnchor.ts";
 import { useTypingIndicator } from "@/features/publications/hooks/useTypingIndicator.ts";
-import { Spinner } from "@/features/ui/spinner";
-import { useRef } from "react";
+import { Publication } from "@/features/publications/types.ts";
+import { chatTopic } from "@/ws/topics.ts";
+import { useRef, useState } from "react";
+
+const NO_MESSAGES: Publication[] = [];
 
 interface ChatBoxProps {
     chatUUID: UUID;
@@ -33,34 +36,28 @@ export function ChatBox({ chatUUID }: ChatBoxProps) {
     } = useChatDetail(userUUID, chatUUID);
 
     const {
-        data: messages,
+        data: messages = NO_MESSAGES,
         error: messagesError,
         isPending: isMessagesPending,
         hasNextPage,
         isFetchingNextPage,
         fetchNextPage,
-        publicationsFlat,
         refetch: refetchMessages,
-    } = useChatMessagesFlat(userUUID, chatUUID);
+    } = useChatMessages(userUUID, chatUUID);
 
-    const { typers, notifyTyping } = useTypingIndicator(`chat.${chatUUID}`, "chat.typing");
+    const { typers, notifyTyping } = useTypingIndicator(chatTopic(chatUUID), "chat.typing");
+    const [replyTo, setReplyTo] = useState<Publication | undefined>(undefined);
 
     const messagesContainerRef = useRef<HTMLDivElement>(null);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
-    useAutoScrollToBottom(messagesEndRef, isMessagesPending, messages);
+    useAutoScrollToBottom(messagesContainerRef, isMessagesPending, messages);
     useScrollAnchor(messagesContainerRef, isFetchingNextPage);
     const { hasNewMessages, scrollToBottom } = useNewMessagesIndicator(
         messagesContainerRef,
-        messagesEndRef,
-        publicationsFlat,
+        messages,
     );
 
     if (isChatPending || isMessagesPending) {
-        return (
-            <div className="flex min-h-[400px] items-center justify-center">
-                <Spinner className="size-8" />
-            </div>
-        );
+        return <CenteredSpinner className="min-h-[400px]" />;
     }
 
     if (chatError) {
@@ -92,8 +89,7 @@ export function ChatBox({ chatUUID }: ChatBoxProps) {
                             fetchNextPage={fetchNextPage}
                         />
                     </div>
-                    <ChatMessageList messages={publicationsFlat} />
-                    <div ref={messagesEndRef} />
+                    <ChatMessageList messages={messages} setReplyTo={setReplyTo} />
                 </div>
                 <NewMessagesIndicator visible={hasNewMessages} onClick={scrollToBottom} />
             </div>
@@ -101,7 +97,12 @@ export function ChatBox({ chatUUID }: ChatBoxProps) {
             <TypingIndicator typers={typers} />
 
             <div className="border-t-2 border-foreground bg-muted p-4">
-                <ChatMessageForm chat={chat} onTyping={notifyTyping} />
+                <ChatMessageForm
+                    chat={chat}
+                    replyTo={replyTo}
+                    setReplyTo={setReplyTo}
+                    onTyping={notifyTyping}
+                />
             </div>
         </div>
     );

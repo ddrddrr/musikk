@@ -1,35 +1,33 @@
 import { useDeviceList } from "@/features/playback/hooks/useDeviceList.ts";
+import { usePlayerController } from "@/features/playback/hooks/usePlayerController.ts";
 import { useSetDeviceVolumeAction } from "@/features/playback/ws/actionHooks.ts";
+import { readDeviceVolume, writeDeviceVolume } from "@/features/player/deviceVolumeStorage.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type SliderValue = number[];
 
-interface UseVolumeOptions {
-    setUserVolume: (value: number) => void;
-}
-
-export function useVolume({ setUserVolume }: UseVolumeOptions) {
+export function useVolume() {
+    const controller = usePlayerController();
     const { activeDevice } = useDeviceList();
     const setDeviceVolume = useSetDeviceVolumeAction();
-    const [volume, setVolume] = useState(() => {
-        const saved = localStorage.getItem("deviceVolume");
-        return saved !== null ? Number(saved) : 100;
-    });
+    const [volume, setVolume] = useState(() => readDeviceVolume() ?? 100);
     const volumeBeforeMute = useRef(volume || 100);
+    const remoteVolume = activeDevice?.volume;
+    const [prevRemoteVolume, setPrevRemoteVolume] = useState<number | undefined>(undefined);
 
     // local changes
     useEffect(() => {
-        setUserVolume(volume / 100);
-        localStorage.setItem("deviceVolume", String(volume));
-    }, [volume, setUserVolume]);
+        controller.setUserVolume(volume / 100);
+        writeDeviceVolume(volume);
+    }, [controller, volume]);
 
     // when we get vol from ws
-    useEffect(() => {
-        if (!activeDevice) return;
-        if (activeDevice.volume !== volume) {
-            setVolume(activeDevice.volume);
+    if (remoteVolume !== prevRemoteVolume) {
+        setPrevRemoteVolume(remoteVolume);
+        if (remoteVolume !== undefined) {
+            setVolume(remoteVolume);
         }
-    }, [activeDevice?.volume]);
+    }
 
     const handleVolumeCommit = useCallback(
         (value: SliderValue) => {

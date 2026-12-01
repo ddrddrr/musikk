@@ -1,26 +1,17 @@
 import { Collection, CollectionSong } from "@/features/collections/types.ts";
-import { useCurrentDevice } from "@/features/playback/hooks/useCurrentDevice.ts";
-import { useDeviceList } from "@/features/playback/hooks/useDeviceList.ts";
-import { PlaybackContext } from "@/features/playback/providers/playbackContext.ts";
-import {
-    usePlaybackActions,
-    useSetDeviceActiveAction,
-} from "@/features/playback/ws/actionHooks.ts";
+import { usePlayback } from "@/features/playback/hooks/usePlayback.ts";
+import { usePlayerController } from "@/features/playback/hooks/usePlayerController.ts";
 import {
     usePlayCollection,
     usePlaySong,
-    useQueue,
     useQueueNext,
-} from "@/features/song-queue/hooks/useQueueAPI.ts";
-import { useContext } from "react";
+} from "@/features/song-queue/api/mutations.ts";
+import { useQueue } from "@/features/song-queue/api/queries.ts";
 
 export function useHandlePlay() {
-    const { playbackState, isPlaybackActive } = useContext(PlaybackContext);
+    const { playbackState, isPlaybackActive } = usePlayback();
+    const controller = usePlayerController();
     const playingCollectionSong = playbackState?.collectionSong;
-    const device = useCurrentDevice();
-    const { activeDevice } = useDeviceList();
-    const setDeviceActiveAction = useSetDeviceActiveAction();
-    const { activatePlaybackAction, stopPlaybackAction } = usePlaybackActions();
     const playSongMutation = usePlaySong();
     const playCollectionMutation = usePlayCollection();
     const { data: queue } = useQueue();
@@ -44,7 +35,7 @@ export function useHandlePlay() {
             return;
         }
 
-        activatePlaybackAction();
+        controller.playAfterSongChange();
         return;
     }
 
@@ -55,24 +46,13 @@ export function useHandlePlay() {
         newCollection?: Collection;
         newSong?: CollectionSong;
     } = {}) {
-        // TODO: probably remove this check
-        if (!device.id) return;
-
-        if (!activeDevice) {
-            setDeviceActiveAction(device);
-        }
-
         if (newCollection || newSong) {
             await playItem({ newCollection, newSong });
             return;
         }
 
         if (playingCollectionSong) {
-            if (isPlaybackActive) {
-                stopPlaybackAction();
-            } else {
-                activatePlaybackAction();
-            }
+            controller.setIsPlaying(!isPlaybackActive);
             return;
         }
 
@@ -84,11 +64,8 @@ export function useHandlePlay() {
             } catch {
                 return;
             }
-            activatePlaybackAction();
-            return;
+            controller.playAfterSongChange();
         }
-
-        stopPlaybackAction();
     }
 
     return handlePlay;

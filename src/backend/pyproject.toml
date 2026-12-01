@@ -9,17 +9,17 @@ dependencies = [
     "channels-redis>=4.3.0",
     "channels[daphne]>=4.3.1",
     "daphne>=4.2.0",
-    "dj-rest-auth[with-social]>=7.0.1",
+    "dj-rest-auth[with-social]>=7.2.0",
     "django>=5.2.8",
     "django-anymail[mailgun]>=13.0",
     "django-filter>=25.1",
     "django-jazzmin>=3.0.1",
     "django-redis>=6.0.0",
     "djangorestframework>=3.16.0",
+    "drf-spectacular>=0.30.0",
     "pillow>=11.2.1",
     "psycopg[binary,pool]>=3.3.0",
     "python-decouple>=3.8",
-    "python-magic>=0.4.27",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -27,9 +27,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    { include-group = "seed" },
     "django-extensions>=4.1",
-    "factory-boy>=3.3.3",
-    "faker>=37.4.0",
     "ruff>=0.14.14",
     "types-channels>=4.3.0.20250822",
+]
+seed = [
+    "factory-boy>=3.3.3",
+    "faker>=37.4.0",
 ]

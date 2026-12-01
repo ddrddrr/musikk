@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { ErrorBoundary } from "react-error-boundary";
 
 import { App } from "@/features/app/App.tsx";
-import { ErrorBoundary } from "@/features/errors/ErrorBoundary.tsx";
-import { CustomErrorPage } from "@/features/errors/GenericErrorFallback.tsx";
-import { TooltipProvider } from "@/features/ui/tooltip";
-import "./index.css";
+import { GenericErrorFallback } from "@/features/errors/GenericErrorFallback.tsx";
+import { TooltipProvider } from "@/features/ui/tooltip.tsx";
+import "@/index.css";
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -20,7 +20,7 @@ createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <QueryClientProvider client={queryClient}>
             <TooltipProvider>
-                <ErrorBoundary fallback={<CustomErrorPage />}>
+                <ErrorBoundary fallback={<GenericErrorFallback />}>
                     <App />
                 </ErrorBoundary>
             </TooltipProvider>

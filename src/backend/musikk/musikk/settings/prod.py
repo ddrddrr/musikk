@@ -7,6 +7,9 @@ CSRF_TRUSTED_ORIGINS = [
     config("SERVICE_URL", default="https://musikk.stream"),
 ]
 
+# no default, because the console default from base.py would print mail to the log on the server
+EMAIL_DELIVERY_BACKEND = config("EMAIL_DELIVERY_BACKEND")
+
 REST_FRAMEWORK = REST_FRAMEWORK | {
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
@@ -34,9 +37,12 @@ SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=True, cast=bool)
 # and the combination of USE_X_FORWARDED_HOST + SECURE_PROXY_SSL_HEADER ensures that this evaluates
 # to True if we send the proper forwarded host header from caddy
 SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 SECURE_REFERRER_POLICY = "same-origin"
 
 USE_X_FORWARDED_HOST = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# without this X-Forwarded-For (and ip rate limits) won't work properly
+ALLAUTH_TRUSTED_PROXY_COUNT = 1
 
 LOGGING["root"]["level"] = "INFO"

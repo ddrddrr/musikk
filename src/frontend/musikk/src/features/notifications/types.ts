@@ -1,24 +1,9 @@
-import { BaseModel } from "@/features/common/types.ts";
-import { Publication } from "@/features/publications/types.ts";
-import { BaseUser } from "@/features/user/types.ts";
+import { ApiSchemas } from "@/api/types.ts";
 
-interface INotification extends BaseModel {
-    is_read: boolean;
-}
+export type ReplyNotification = ApiSchemas["ReplyNotification"];
 
-export interface IReplyNotification extends INotification {
-    orig_publication: Publication;
-    reply_publication: Publication;
-}
+export type FollowerNotification = ApiSchemas["FollowerNotification"];
 
-export interface IFollowerNotification extends INotification {
-    sender: BaseUser;
-    receiver: BaseUser;
-}
+export type ChatMessageNotification = ApiSchemas["ChatMessageNotification"];
 
-export interface IChatMessageNotification extends INotification {
-    message: Publication;
-    chat_uuid: string;
-    chat_title: string;
-    receiver: BaseUser;
-}
+export type NotificationList = ApiSchemas["NotificationList"];

@@ -2,6 +2,219 @@
 
 A music streaming app with focus on social features.
 
+## Supported platforms
+
+- Debian and Ubuntu, on x86_64 and arm64
+- macOS on Apple Silicon
+- Windows through WSL2 only
+
+On Windows, clone the repository with the git inside WSL into the Linux file system, for example into `~/musikk`, not
+into a folder under `/mnt/c`. Run every command in the WSL shell. PowerShell and cmd are not supported.
+
+Other Linux distributions or Podman were not tested.
+
+## Running the app
+
+There are two ways to run the app:
+
+- **Docker stack**: everything runs in containers. It needs only Docker and git, so it is the easiest way to try the
+  app.
+- **Dev mode**: the backend and the frontend run on the host as dev servers. Only Postgres and Redis run in Docker.
+
+The `make` targets are short forms of the commands in the [`Makefile`](Makefile), so `make` is optional.
+
+### Docker stack
+
+1. **Install Docker**
+
+   - macOS on Apple Silicon: [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
+   - Windows: WSL2 with Ubuntu, and either Docker Desktop with WSL integration turned on or Docker Engine installed
+     inside WSL.
+   - Debian and Ubuntu: Docker Engine with the Compose plugin from
+     [Docker's own repository](https://docs.docker.com/engine/install/). If `docker` needs `sudo` on your machine, put
+     `sudo` before the commands below.
+
+2. **Create the env file**
+
+   In the project folder, run:
+
+   ```
+   cp .env-docker-example .env.prod
+   ```
+
+3. **Start the app**
+
+   ```
+   make run-local-docker
+   ```
+
+   Without `make`: `docker compose --env-file .env.prod -f docker-compose-prod.yml up --build`.
+
+   The first start builds the images and compiles FFmpeg from source. This takes 10 to 15 minutes and needs about 2 GB
+   of memory. Later starts take a few seconds. Keep this terminal open and run the next commands in a second terminal.
+
+4. **Fill the app with sample data**
+
+   ```
+   make run-local-docker-seed
+   ```
+
+   Without `make`: `docker compose --env-file .env.prod -f docker-compose-prod.yml exec server python manage.py initmodels`.
+
+   The command creates users, artists, songs with audio, albums, playlists, posts and chats.
+   Near the start of its output it prints one line for each account created (and they could be used), for example `artist: <email> / <password>`.
+   [Sample data](#sample-data) lists its options.
+
+5. **Open** `http://localhost` and log in with one of the printed accounts. You can also sign up. The app sends no
+   emails in this setup, so a new account works right away.
+
+6. **Stop the app** with Ctrl+C in the first terminal, or with `make run-local-docker-down`. The data stays, and
+   `make run-local-docker` starts the app again. To delete the database and the uploaded files, run
+   `make run-local-docker-reset` (`docker compose --env-file .env.prod -f docker-compose-prod.yml down -v`).
+
+If port 80 or 443 is already taken on your machine, set another port in `.env.prod`, for example `HTTP_PORT=8080` or
+`HTTPS_PORT=8443`. With `HTTP_PORT=8080`, the app is at `http://localhost:8080`.
+
+### Dev mode
+
+The backend and the frontend run as dev servers on the host. Postgres and Redis run in Docker.
+Celery tasks run synchronously inside the backend process, so there is no Celery worker.
+
+Requirements:
+
+- Docker, for Postgres and Redis
+- Python 3.14
+- [uv](https://docs.astral.sh/uv/) for the backend packages
+- Node 22.12 or newer and npm for the frontend packages. Vite 7.3 needs this Node version.
+- FFmpeg and Shaka Packager for audio uploads and sample audio. See [Native binaries](#native-binaries) below.
+
+Steps:
+
+1. **Create the env file**
+
+   ```
+   cp .env-local-example .env
+   ```
+
+   See [Environment variables](#environment-variables) for more details below.
+
+2. **Start the app**
+
+   ```
+   make run-local-dev
+   ```
+
+   This starts Postgres and Redis in Docker, installs the backend and frontend packages, runs `migrate`, and starts
+   the backend and the frontend dev servers in this terminal. Ctrl+C stops both dev servers.
+   `make run-local-dev-down` stops Postgres and Redis.
+
+3. **Open** `http://localhost:5175`.
+
+#### Without make
+
+Instead of step 2, run these commands. The backend and the frontend each need their own terminal.
+
+1. **Infra (Postgres + Redis)**
+
+   ```
+   docker compose -f docker-compose-local.yml up -d
+   ```
+
+   Postgres listens on host port `5435`, Redis on `6375`.
+
+2. **Backend**
+
+   ```
+   cd src/backend/musikk
+   uv sync
+   uv run python manage.py migrate
+   uv run python manage.py runserver 8005
+   ```
+
+   The frontend dev server sends API requests to `DJANGO_PORT` from `.env`, which is 8005 in the example.
+
+3. **Frontend**
+
+   ```
+   cd src/frontend/musikk
+   npm install
+   npm run dev
+   ```
+
+   The dev server listens on `VITE_PORT` from `.env`, which is 5175 in the example.
+
+#### Environment variables
+
+The backend and the frontend read their settings from environment variables. They do not read `.env` themselves, so
+the variables from `.env` must be set in the shell where you start them. Any tool that loads a `.env` file into the
+shell works, e.g. [direnv](https://direnv.net/). It loads the variables when you enter the project folder, and unloads
+them when you leave. The `.envrc` in the project root tells direnv to load `.env`. Install direnv and hook it into
+your shell as the direnv website describes, then run in the project root:
+
+```
+direnv allow
+```
+
+direnv picks up changes in `.env` on the next command you run in the terminal (for example `ls`).
+
+#### Native binaries
+
+Audio uploads and sample audio need FFmpeg and Shaka Packager. The Docker image has its own copies, so you need them
+on the host only in dev mode.
+
+By default, Django uses `ffmpeg`, `ffprobe` and `packager` from `.tools/bin/` in the project folder. To use other
+copies, set `FFMPEG_BIN`, `FFPROBE_BIN` and `SHAKA_PACKAGER_BIN` in `.env`.
+
+To install them into `.tools/bin/`, run:
+
+```
+make setup-tools
+```
+
+This builds FFmpeg from source and downloads Shaka Packager. When the binaries are already there, it does nothing.
+
+It works on macOS on Apple Silicon and on Debian-based Linux, because the FFmpeg script uses Homebrew on macOS and
+`apt-get` on Linux. On other platforms, install the binaries yourself and point the variables above at them.
+
+Other useful targets:
+
+- `make setup-ffmpeg` and `make setup-shaka` install only one of them.
+- `make check-tools` prints the versions of the binaries that Django uses.
+- `make clean-tools` removes `.tools/`, so the next `make setup-tools` builds everything again.
+
+## Sample data
+
+The `initmodels` django command fills the database with users, artists, songs, albums, playlists, follows, publications,
+chats, messages and notifications. It prints the email and password of every account it creates.
+
+The songs get real audio. On the first run, the command generates sample audio files with FFmpeg and processes them
+like uploaded songs. Later runs reuse these files. In dev mode they are in `src/backend/musikk/samples/generated/`.
+To get new files, delete this folder before the next run.
+
+The `clearmodels` command deletes the sample data again.
+
+In the Docker stack:
+
+```
+make run-local-docker-seed
+make run-local-docker-clear
+```
+
+In dev mode, with Postgres running, for example through `make run-local-dev`:
+
+```
+make run-local-dev-seed
+make run-local-dev-clear
+```
+
+`ARGS` passes options to `initmodels`, for example:
+
+```
+make run-local-docker-seed ARGS="--songs 10 --skip-audio"
+```
+
+`--skip-audio` creates songs without audio, and `--help` lists all options.
+
 ## Features
 
 - Albums, playlists, listening history
@@ -17,215 +230,6 @@ A music streaming app with focus on social features.
 - **Audio processing**: FFmpeg, Shaka packager
 - **Data**: PostgreSQL 17, Redis 8 (cache, Channels layer, Celery broker)
 - **Infra**: Docker Compose, Caddy reverse proxy
-
-## Components
-
-- **server** — Django ASGI app (Daphne), serves REST + WebSockets on `:8000`
-- **celery_worker** — async tasks (audio transcoding, packaging, etc.)
-- **database** — PostgreSQL 17
-- **redis** — cache, Channels layer, Celery broker
-- **proxy** — Caddy: serves the built SPA, reverse-proxies `/api/*` and `/ws/*` to the server, serves `/static/*` and
-  `/media/*`
-
-## Running the app
-
-There are two ways to run the app:
-
-- **Full Docker stack** — everything in containers, one command. Good for a quick try.
-- **Dev mode** — backend and frontend run on the host as dev servers, only Postgres and Redis run in Docker.
-
-The `make` targets below are wrappers over the underlying commands (see [`Makefile`](Makefile)), so `make` itself
-is not required, you can run the commands directly if preferred.
-
-### Option A — Full Docker stack
-
-Requirements: Docker + Docker Compose. Runs anywhere Docker can run `linux/amd64` containers.
-
-1. **Create env file**
-
-   ```
-   cp .env.prod.example .env.prod
-   ```
-
-   The example uses Django's console email backend, so registration and password-reset emails
-   are printed to the server log instead of being sent. To send real mail, set `EMAIL_BACKEND`
-   to the mail provider of your choice and fill in the required vars (see `django-anymail`).
-
-   Email confirmation on signup is controlled by `ACCOUNT_EMAIL_VERIFICATION` (django-allauth).
-   The default env sets it to `none`: no confirmation email is sent and the account is active
-   immediately, but the signup form still shows the "Confirmation email has been sent"
-   message. You can just navigate to the home page after registering, there is no email to confirm,
-   the account will be ready to use immediatelly.
-
-2. **Run it**
-
-   ```
-   make run-local-full
-   ```
-
-   Equivalent to: `docker compose --env-file .env.prod -f docker-compose-prod.yml up --build`.
-
-   First boot builds the backend image (compiles FFmpeg from source — slow) and the frontend
-   image (Vite build), then waits on health checks. The server entrypoint runs `migrate` and
-   `collectstatic` automatically.
-
-3. **Open** `http://localhost`.
-
-4. **Tear down**
-
-   ```
-   make run-local-full-down
-   ```
-
-   Add `-v` (`docker compose -f docker-compose-prod.yml down -v`) to also wipe volumes.
-
-### Option B — Dev mode
-
-Backend and frontend run on the host with auto-reload, infra (Postgres + Redis) runs in Docker.
-
-Requirements:
-
-- Python 3.14
-- [uv](https://docs.astral.sh/uv/) for backend deps
-- Node 22+ and npm for frontend deps
-- FFmpeg and Shaka Packager binaries (MacOS/Debian-based systems only) — needed if you want audio uploads to work.
-  See [Native binaries](#native-binaries) below.
-- Optional: [direnv](https://direnv.net/) for env var loading. See [direnv](#direnv) below.
-
-Steps:
-
-1. **Create env file**
-
-   ```
-   cp .env.local.example .env
-   ```
-
-   Edit `.env` to fill in `SECRET_KEY` and any passwords, if desired.
-   The local example already wires `POSTGRES_*`, `REDIS_*`, `FFMPEG_BIN`, etc.
-
-2. **Infra (Postgres + Redis)**
-
-   ```
-   docker compose -f docker-compose-local.yml up -d
-   ```
-
-   Postgres listens on host port `5435`, Redis on `6375`.
-
-3. **Backend**
-
-   ```
-   cd src/backend/musikk
-   uv sync
-   uv run python manage.py migrate
-   uv run python manage.py runserver
-   ```
-
-4. **Frontend**
-
-   ```
-   cd src/frontend/musikk
-   npm install
-   npm run dev
-   ```
-
-   Defaults to `http://localhost:5175` (port via `VITE_PORT`).
-
-5. **Open** `http://localhost:5175`.
-
-## Native binaries
-
-For audio uploads to work, FFmpeg and Shaka Packager must be installed and the env vars
-`FFMPEG_BIN`, `FFPROBE_BIN` (usually installed alongside FFmpeg), and `SHAKA_PACKAGER_BIN`
-must point to them.
-
-This section only matters in dev mode, the Docker images ship their own copies.
-
-### Automated install
-
-```
-make setup
-```
-
-This builds FFmpeg from source and downloads Shaka Packager into `.tools/bin/`
-(project-local). Re-running is a no-op if the binaries are already there; use `make clean`
-to rebuild.
-
-The default `.env.local.example` already points `FFMPEG_BIN`, `FFPROBE_BIN`, and
-`SHAKA_PACKAGER_BIN` at `.tools/bin/`, so no extra config is needed.
-
-Only MacOS and Debian-based Linuxes are supported, since FFmpeg is built from source and
-the script uses Homebrew on macOS and `apt-get`on Linux, in addition Makefile downloads
-`packager-osx-arm64` or `packager-linux-x64`.
-If you already have compatible FFmpeg/Shaka binaries installed system-wide, you can reuse them by
-pointing the env vars at them instead of running `make setup`.
-
-Other useful targets:
-
-- `make setup-ffmpeg` / `make setup-shaka` — install just one of them
-- `make check` — print versions of the installed binaries
-- `make clean` — remove `.tools/`
-
-On other platforms `make setup` doesn't work directly, but you can still run the dev backend,
-install the binaries manually and point the env vars at them.
-
-## direnv
-
-`direnv` is recommended for env var management. It auto-loads the variables from `.env` when
-you enter the project directory and unloads them when you leave.
-
-Install direnv by following the instructions on the [direnv website](https://direnv.net/),
-then:
-
-```
-mkdir -p ~/.config/direnv
-touch ~/.config/direnv/direnv.toml
-```
-
-Add to `~/.config/direnv/direnv.toml`:
-
-```toml
-[global]
-load_dotenv = true
-```
-
-In the project root (where `.env` lives):
-
-```
-direnv allow
-```
-
-Env var changes will be picked up on any command run in the terminal (e.g., after `ls`).
-
-## Sample data
-
-There is a management command for creating sample app data, so it's possible to see
-how the app looks "populated":
-
-- `initmodels` — seeds users, artists, songs, albums, playlists, follows, publications, chats,
-  messages and notifications. Generated user/artist credentials are printed to stdout.
-  Pass `--generate-audio` to also synthesize audio files with FFmpeg, or `--skip-audio` to skip
-  audio entirely. See `--help` for explanation of params (`--users`, `--songs`, etc.).
-
-  Audio generation uses FFmpeg and Shaka Packager, so the same platform restrictions as in
-  [Native binaries](#native-binaries) apply when running against the dev backend. Pass
-  `--skip-audio` to bypass this, or run the seed against the full compose stack.
-
-The data can be cleared afterwards with the `clearmodels` command.
-
-Run them against the dev backend:
-
-```
-cd src/backend/musikk
-uv run python manage.py initmodels
-uv run python manage.py clearmodels
-```
-
-Or against the running compose stack:
-
-```
-make run-local-full-seed
-make run-local-full-clear
-```
 
 ## License
 

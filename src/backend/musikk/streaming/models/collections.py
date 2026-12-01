@@ -1,5 +1,6 @@
 from base.models import BaseModel
-from django.db import models
+from django.contrib.contenttypes.fields import GenericRelation
+from django.db import models, transaction
 from utils.paths import deafult_image_path
 
 from streaming.models.songs import BaseSong, CollectionSong
@@ -31,6 +32,20 @@ class CollectionQuerySet(models.QuerySet):
     def published(self):
         return self.filter(draft=False)
 
+    def public_or_authored_by(self, user):
+        """
+        Public collections, plus the private ones the user is credited on.
+        Anonymous users get only the public ones. The credit check is an
+        `Exists` subquery, so a collection with several credits comes back
+        once.
+        """
+        if not user.is_authenticated:
+            return self.public()
+        credits_of_user = CollectionCredit.objects.filter(
+            collection=models.OuterRef("pk"), author=user
+        )
+        return self.filter(models.Q(private=False) | models.Exists(credits_of_user))
+
 
 CollectionManager = models.Manager.from_queryset(CollectionQuerySet)
 
@@ -58,7 +73,26 @@ class Collection(BaseModel):
         related_name="collections",
     )
 
+    publications = GenericRelation(
+        "social.Publication",
+        content_type_field="created_for_type",
+        object_id_field="created_for_id",
+    )
+
     objects = CollectionManager()
+
+    def delete(self, using=None, keep_parents=False):
+        """
+        An album owns its songs, so deleting an album also deletes its songs
+        and their audio files. The songs then leave every playlist, liked
+        songs list and queue they were in. Other collections only link to
+        songs, so their songs stay.
+        """
+        with transaction.atomic(using=using):
+            if self.type == CollectionType.ALBUM:
+                for song in self.base_songs.all():
+                    song.delete()
+            return super().delete(using, keep_parents)
 
     def ordered_songs(self) -> list[BaseSong]:
         return [
