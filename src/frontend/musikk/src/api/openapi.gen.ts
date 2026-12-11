@@ -2356,6 +2356,8 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                /** @description Searches only this kind. The other lists come back empty. */
+                type?: "album" | "artist" | "playlist" | "song" | "user";
             };
             header?: never;
             path?: never;

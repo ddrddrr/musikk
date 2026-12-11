@@ -79,8 +79,8 @@ class TestSearchView(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(len(response.data["users"]) >= 3)
 
-    def _search(self, q):
-        request = self.factory.get(reverse("api:search"), {"q": q})
+    def _search(self, q, **params):
+        request = self.factory.get(reverse("api:search"), {"q": q, **params})
         force_authenticate(user=self.user, request=request)
         return SearchView.as_view()(request)
 
@@ -105,3 +105,22 @@ class TestSearchView(TestCase):
         self.assertEqual(response.status_code, 200)
         titles = [entry["song"]["title"] for entry in response.data["songs"]]
         self.assertEqual(titles[:2], ["Love Me", "Love Me Tender"])
+
+    def test_type_returns_only_that_kind(self):
+        song = BaseSongFactory(title="Northern Lights")
+        CollectionFactory(
+            type="album", private=False, title="Northern Lights", songs=[song]
+        )
+
+        response = self._search("northern lights", type="song")
+
+        self.assertEqual(response.status_code, 200)
+        titles = [entry["song"]["title"] for entry in response.data["songs"]]
+        self.assertIn("Northern Lights", titles)
+        for key in ("albums", "playlists", "users", "artists"):
+            self.assertEqual(response.data[key], [])
+
+    def test_unknown_type_is_rejected(self):
+        response = self._search("love", type="podcast")
+
+        self.assertEqual(response.status_code, 400)

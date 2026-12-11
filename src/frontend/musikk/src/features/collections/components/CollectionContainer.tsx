@@ -95,6 +95,7 @@ export function CollectionContainer({ collectionUUID }: CollectionContainerProps
         openThread?.commentable.type === "song" ? openThread.commentable.uuid : undefined;
     const isAuthor = !!currUserUUID && collection.authors.map((a) => a.uuid).includes(currUserUUID);
     const songsRemovableFrom = isAuthor ? collection.type : undefined;
+    const canAddSongs = isAuthor && collection.type === "playlist";
     const canDelete = isAuthor && (collection.type === "playlist" || collection.type === "album");
     const showGoToAlbum = collection.type !== "album";
 
@@ -116,6 +117,7 @@ export function CollectionContainer({ collectionUUID }: CollectionContainerProps
                             renderCommentsButton={canComment}
                             compact={showComments}
                             isCommentsOpen={isCollectionThreadOpen}
+                            canAddSongs={canAddSongs}
                             canDelete={canDelete}
                             onDeleteClick={() => setDeleteDialogOpen(true)}
                         />
