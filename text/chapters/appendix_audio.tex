@@ -66,8 +66,12 @@ The FLAC version keeps the bit depth of the upload, up to 24 bits.
 
 
 \section{Encoded Versions}\label{app:audio_versions}
+% TODO: cite the Fraunhofer guidelines for AAC in MPEG-DASH for the 64 kbps version.
 Table~\ref{tab:audio_versions} lists the versions that the Worker encodes.
-The bitrates were chosen from a published evaluation of audio codecs and the quality levels that Spotify offers~\parencite{codec_evaluation_2,spotify_codecs,apple_hls_specs_audio,mdn_aac}.
+The bitrates of the 96, 160, and 320\,kbps versions were chosen from a published evaluation of audio codecs and the quality levels that Spotify offers~\parencite{codec_evaluation_2,spotify_codecs,apple_hls_specs_audio,mdn_aac}.
+The lowest version uses 64\,kbps, the lowest AAC bitrate in the MPEG-DASH guidelines of Fraunhofer IIS, one of the developers of AAC\@.
+The guidelines describe such low bitrates as a fallback for a slow network connection, and they list lower bitrates only for other AAC profiles, such as HE-AAC\@.
+These profiles would not fit, because the guidelines also require the same profile in all AAC versions that a player switches between, so that the sound does not break at a switch.
 
 \begin{table}[htbp]
     \centering
@@ -79,7 +83,7 @@ The bitrates were chosen from a published evaluation of audio codecs and the qua
         \midrule
         FLAC & lossless & Lossless uploads \\
         \addlinespace
-        HE-AACv2$^a$ & 24\,kbps & All uploads \\
+        AAC & 64\,kbps & All uploads \\
         \addlinespace
         AAC & 96\,kbps & Lossless uploads, and lossy uploads of at least 96\,kbps \\
         \addlinespace
@@ -88,10 +92,6 @@ The bitrates were chosen from a published evaluation of audio codecs and the qua
         AAC & 320\,kbps & Lossless uploads, and lossy uploads of at least 320\,kbps \\
         \bottomrule
     \end{tabular}
-
-    \vspace{0.5em}
-    \footnotesize
-    $^a$~HE-AAC for mono uploads, because the parametric stereo of HE-AACv2 needs two channels~\parencite{ffmpeg_aac}.
 \end{table}
 
 Every lossy upload is encoded to AAC, and each encoding loses more audio information~\parencite{generation_loss}.
