@@ -1,9 +1,10 @@
 import { useRemoveSongFromCollection } from "@/features/collections/api/mutations.ts";
 import { CollectionSong, CollectionType } from "@/features/collections/types.ts";
 import { useAddSong } from "@/features/song-queue/api/mutations.ts";
+import { useNavigateToSongAlbum } from "@/features/songs/hooks/useNavigateToSongAlbum.ts";
 import { useSongPlayHandler } from "@/features/songs/hooks/useSongPlayHandler.ts";
 import type { LucideIcon } from "lucide-react";
-import { BetweenHorizonalStart, Play, Trash2 } from "lucide-react";
+import { BetweenHorizonalStart, DiscAlbum, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +19,7 @@ interface SongMenuItem {
 interface SongMenuItemsOptions {
     removableFrom?: CollectionType;
     onRemoveFromQueue?: () => void;
+    showGoToAlbum?: boolean;
 }
 
 interface RemoveSongDialogState {
@@ -45,14 +47,17 @@ const REMOVE_LABEL_BY_TYPE: Record<CollectionType, string> = {
  *
  * Removing a song from an album deletes the song for every user, so on an album that item only opens
  * `removeDialog`. A caller that passes `removableFrom` has to render that dialog.
+ *
+ * The album's own page passes `showGoToAlbum: false`, because there the item would open the same page.
  */
 export function useSongMenuItems(
     collectionSong: CollectionSong,
-    { removableFrom, onRemoveFromQueue }: SongMenuItemsOptions = {},
+    { removableFrom, onRemoveFromQueue, showGoToAlbum = true }: SongMenuItemsOptions = {},
 ): SongMenu {
     const removeSongMutation = useRemoveSongFromCollection();
     const addSongMutation = useAddSong();
     const { onClick: onPlay } = useSongPlayHandler(collectionSong);
+    const navigateToAlbum = useNavigateToSongAlbum();
     const [isRemoveDialogOpen, setRemoveDialogOpen] = useState(false);
 
     const items: SongMenuItem[] = [
@@ -68,6 +73,16 @@ export function useSongMenuItems(
         },
         { key: "play", label: "Play", icon: Play, variant: "default", onSelect: onPlay },
     ];
+
+    if (showGoToAlbum) {
+        items.push({
+            key: "go-to-album",
+            label: "Go to album",
+            icon: DiscAlbum,
+            variant: "default",
+            onSelect: () => void navigateToAlbum(collectionSong.song.uuid),
+        });
+    }
 
     const collectionUUID = collectionSong.collection;
     const removeSong = () => {
