@@ -96,6 +96,7 @@ export function CollectionContainer({ collectionUUID }: CollectionContainerProps
     const isAuthor = !!currUserUUID && collection.authors.map((a) => a.uuid).includes(currUserUUID);
     const songsRemovableFrom = isAuthor ? collection.type : undefined;
     const canDelete = isAuthor && (collection.type === "playlist" || collection.type === "album");
+    const showGoToAlbum = collection.type !== "album";
 
     const songSize = showComments ? "sm" : "md";
 
@@ -144,6 +145,7 @@ export function CollectionContainer({ collectionUUID }: CollectionContainerProps
                                                 collectionSong={collectionSong}
                                                 size="sm"
                                                 removableFrom={songsRemovableFrom}
+                                                showGoToAlbum={showGoToAlbum}
                                             />
                                         </div>
                                     ) : (
@@ -153,6 +155,7 @@ export function CollectionContainer({ collectionUUID }: CollectionContainerProps
                                             commentsButton={commentsButton}
                                             showComments={canComment}
                                             removableFrom={songsRemovableFrom}
+                                            showGoToAlbum={showGoToAlbum}
                                         />
                                     );
 

@@ -17,6 +17,13 @@ import { cn } from "@/lib/utils.ts";
 import { EllipsisVertical, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+const COLLECTION_NAME_BY_TYPE: Record<CollectionType, string> = {
+    playlist: "Playlist",
+    album: "Album",
+    liked: "Liked Songs",
+    history: "History",
+};
+
 interface SongCollectionHeaderProps {
     collection: CollectionDetailed;
     compact: boolean;
@@ -69,7 +76,8 @@ export function CollectionHeader({
     onDeleteClick,
 }: SongCollectionHeaderProps) {
     const buttonSize = compact ? "sm" : "md";
-    const commentsButtonLabel = isCommentsOpen ? "Hide Comments" : "Show Comments";
+    const commentsAction = isCommentsOpen ? "Hide" : "Show";
+    const commentsButtonLabel = `${commentsAction} ${COLLECTION_NAME_BY_TYPE[collection.type]} Comments`;
     const actionButtons = (
         <>
             {songsCount > 0 && <CollectionPlayButton collection={collection} size={buttonSize} />}

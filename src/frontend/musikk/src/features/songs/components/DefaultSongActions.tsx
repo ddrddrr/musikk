@@ -17,6 +17,7 @@ type DefaultSongActionsProps = {
     showComments?: boolean;
     removableFrom?: CollectionType;
     showAddToLiked?: boolean;
+    showGoToAlbum?: boolean;
     onRemoveFromQueue?: () => void;
 };
 
@@ -28,6 +29,7 @@ export function DefaultSongActions({
     showComments = true,
     removableFrom,
     showAddToLiked = true,
+    showGoToAlbum,
     onRemoveFromQueue,
 }: DefaultSongActionsProps) {
     return (
@@ -46,6 +48,7 @@ export function DefaultSongActions({
                 size={size}
                 removableFrom={removableFrom}
                 onRemoveFromQueue={onRemoveFromQueue}
+                showGoToAlbum={showGoToAlbum}
             />
         </div>
     );

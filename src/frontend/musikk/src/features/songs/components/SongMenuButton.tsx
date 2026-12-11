@@ -18,6 +18,7 @@ interface SongMenuButtonProps {
     size?: ActionButtonSize;
     removableFrom?: CollectionType;
     onRemoveFromQueue?: () => void;
+    showGoToAlbum?: boolean;
 }
 
 export function SongMenuButton({
@@ -25,10 +26,12 @@ export function SongMenuButton({
     size = "md",
     removableFrom,
     onRemoveFromQueue,
+    showGoToAlbum,
 }: SongMenuButtonProps) {
     const { items, removeDialog } = useSongMenuItems(collectionSong, {
         removableFrom,
         onRemoveFromQueue,
+        showGoToAlbum,
     });
 
     return (
