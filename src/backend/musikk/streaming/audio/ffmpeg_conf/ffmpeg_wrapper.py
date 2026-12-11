@@ -5,11 +5,11 @@ from pathlib import Path
 from streaming.audio.config import DEFAULT_LOSSY_BITRATE, is_lossy_codec
 from streaming.audio.exceptions import AudioProcessingPipelineError
 from streaming.audio.ffmpeg_conf.converters import (
+    AAC_64_CONVERTER,
     AAC_96_CONVERTER,
     AAC_160_CONVERTER,
     AAC_320_CONVERTER,
     FLAC_CONVERTER,
-    AACHEv2_CONVERTER,
     ConvertedFile,
     FFMPEGAudioConverter,
 )
@@ -70,9 +70,7 @@ class FFMPEGWrapper:
         Lossy-to-AAC is accepted because DASH/HLS packaging
         requires a consistent codec across all representations (even though it leads to generation loss :(
         """
-        converters = [
-            c.for_channels(audio_info.channels) for c in self.audio_converters
-        ]
+        converters = list(self.audio_converters)
         if not is_lossy_codec(audio_info.codec_name):
             return converters
 
@@ -98,7 +96,7 @@ FFMPEGFlacOnly = FFMPEGWrapper(audio_converters=[FLAC_CONVERTER])
 FFMPEGFull = FFMPEGWrapper(
     audio_converters=[
         FLAC_CONVERTER,
-        AACHEv2_CONVERTER,
+        AAC_64_CONVERTER,
         AAC_96_CONVERTER,
         AAC_160_CONVERTER,
         AAC_320_CONVERTER,

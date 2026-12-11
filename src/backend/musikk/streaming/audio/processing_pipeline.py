@@ -114,7 +114,7 @@ class LoudnessMeasurementStep(Step):
     Can be run only on one representation of the file (lossless, otherwise the
     AAC with the highest bitrate), since after FFmpeg conversion LUFS does not
     vary much from codec to codec. dBTP can differ for low bitrates (e.g.
-    HE-AACv2), which is why the highest bitrate is preferred.
+    64 kbps), which is why the highest bitrate is preferred.
     """
 
     def process(self, ctx: ProcessingContext) -> None:

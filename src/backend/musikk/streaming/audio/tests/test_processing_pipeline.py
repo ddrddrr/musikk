@@ -11,11 +11,11 @@ from utils.storage import delete_django_storage_dir
 
 from streaming.audio.exceptions import AudioProcessingPipelineError
 from streaming.audio.ffmpeg_conf.converters import (
+    AAC_64_CONVERTER,
     AAC_96_CONVERTER,
     AAC_160_CONVERTER,
     AAC_320_CONVERTER,
     FLAC_CONVERTER,
-    AACHEv2_CONVERTER,
     ConvertedFile,
 )
 from streaming.audio.probes import AudioStreamInfo, get_audio_metadata
@@ -323,7 +323,7 @@ class TestLoudnessMeasurementStepTargetSelection(TestCase):
     def test_lossy_upload_measures_highest_aac_bitrate(self):
         _, mock_loudness = self._measure(
             [
-                ConvertedFile(path="/tmp/inter/1.mp4", converter=AACHEv2_CONVERTER),
+                ConvertedFile(path="/tmp/inter/1.mp4", converter=AAC_64_CONVERTER),
                 ConvertedFile(path="/tmp/inter/2.mp4", converter=AAC_160_CONVERTER),
                 ConvertedFile(path="/tmp/inter/3.mp4", converter=AAC_96_CONVERTER),
             ]

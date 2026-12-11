@@ -67,19 +67,11 @@ class FFMPEGAudioConverter:
         bitrate: int | None = None,
         extras: list[str] | None = None,
         lossless: bool = False,
-        # some encoders fail when given a mono input, so this is used as an alternative for mono
-        mono_variant: "FFMPEGAudioConverter | None" = None,
     ):
         self.encoder = encoder
         self.bitrate = bitrate
         self.extras = extras or []
         self.lossless = lossless
-        self.mono_variant = mono_variant
-
-    def for_channels(self, channels: int) -> "FFMPEGAudioConverter":
-        if channels == 1 and self.mono_variant:
-            return self.mono_variant
-        return self
 
     def convert_song(
         self,
@@ -123,18 +115,7 @@ class ConvertedFile:
 
 FLAC_CONVERTER = FFMPEGAudioConverter("flac", lossless=True)
 
-AACHEv2_CONVERTER = FFMPEGAudioConverter(
-    encoder="libfdk_aac",
-    bitrate=24,
-    extras=["-profile:a", "aac_he_v2"],
-    # see https://trac.ffmpeg.org/wiki/Encode/AAC#Examples2
-    mono_variant=FFMPEGAudioConverter(
-        encoder="libfdk_aac",
-        bitrate=24,
-        extras=["-profile:a", "aac_he"],
-    ),
-)
-
+AAC_64_CONVERTER = FFMPEGAudioConverter(encoder="libfdk_aac", bitrate=64)
 AAC_96_CONVERTER = FFMPEGAudioConverter(encoder="libfdk_aac", bitrate=96)
 AAC_160_CONVERTER = FFMPEGAudioConverter(encoder="libfdk_aac", bitrate=160)
 AAC_320_CONVERTER = FFMPEGAudioConverter(encoder="libfdk_aac", bitrate=320)
