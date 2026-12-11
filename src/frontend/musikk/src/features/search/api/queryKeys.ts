@@ -1,4 +1,6 @@
+import { SearchParams } from "@/features/search/types.ts";
+
 export const searchKeys = {
     base: ["search"] as const,
-    result: (query: string) => [...searchKeys.base, query] as const,
+    result: (params: SearchParams) => [...searchKeys.base, params] as const,
 };

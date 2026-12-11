@@ -924,6 +924,17 @@ paths:
         schema:
           type: string
         required: true
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - album
+          - artist
+          - playlist
+          - song
+          - user
+        description: Searches only this kind. The other lists come back empty.
       tags:
       - search
       security:

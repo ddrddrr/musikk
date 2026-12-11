@@ -1,6 +1,7 @@
 import { CollectionAddToLikedButton } from "@/features/collections/components/CollectionAddToLikedButton.tsx";
 import { CollectionAddToQueueButton } from "@/features/collections/components/CollectionAddToQueueButton.tsx";
 import { CollectionPlayButton } from "@/features/collections/components/CollectionPlayButton.tsx";
+import { PlaylistAddSongButton } from "@/features/collections/components/PlaylistAddSongButton.tsx";
 import { CollectionDetailed, CollectionType } from "@/features/collections/types.ts";
 import { MediaThumbnail } from "@/features/common/MediaThumbnail.tsx";
 import { ActionButtonSize } from "@/features/common/types.ts";
@@ -32,6 +33,7 @@ interface SongCollectionHeaderProps {
     songsCount: number;
     renderAddToLikedButton: boolean;
     renderCommentsButton: boolean;
+    canAddSongs?: boolean;
     canDelete?: boolean;
     onDeleteClick?: () => void;
 }
@@ -72,6 +74,7 @@ export function CollectionHeader({
     songsCount,
     renderAddToLikedButton,
     renderCommentsButton,
+    canAddSongs,
     canDelete,
     onDeleteClick,
 }: SongCollectionHeaderProps) {
@@ -85,6 +88,7 @@ export function CollectionHeader({
                 <CollectionAddToLikedButton collection={collection} size={buttonSize} />
             )}
             <CollectionAddToQueueButton collection={collection} size={buttonSize} />
+            {canAddSongs && <PlaylistAddSongButton playlist={collection} size={buttonSize} />}
             {canDelete && (
                 <CollectionMenuDropdown
                     size={buttonSize}

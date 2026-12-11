@@ -1,7 +1,7 @@
 import { AttachmentObj } from "@/features/publications/types.ts";
-import { SearchWindow } from "@/features/search/SearchWindow.tsx";
+import { SearchPopoverContent } from "@/features/search/SearchPopoverContent.tsx";
 import { Button } from "@/features/ui/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "@/features/ui/popover.tsx";
+import { Popover, PopoverTrigger } from "@/features/ui/popover.tsx";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -43,17 +43,10 @@ export function SearchBar({
                         {placeholder}
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent
-                    className="max-h-[500px] w-[350px] overflow-y-auto rounded-sm border bg-card p-0 shadow-lg"
-                    align="center"
-                >
-                    <div className="p-4">
-                        <SearchWindow
-                            onItemSelect={onItemSelect ? handleSelect : undefined}
-                            songMode={songMode}
-                        />
-                    </div>
-                </PopoverContent>
+                <SearchPopoverContent
+                    onItemSelect={onItemSelect ? handleSelect : undefined}
+                    songMode={songMode}
+                />
             </Popover>
         </div>
     );

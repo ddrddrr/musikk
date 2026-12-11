@@ -6,6 +6,7 @@ import { Spinner } from "@/features/ui/spinner.tsx";
 
 import { QueryErrorBox } from "@/features/common/QueryErrorBox.tsx";
 import { useSearchResults } from "@/features/search/api/queries.ts";
+import { SearchType } from "@/features/search/types.ts";
 import { Input } from "@/features/ui/input.tsx";
 
 import { CollectionCard } from "@/features/collections/components/CollectionCard.tsx";
@@ -18,16 +19,31 @@ import { BaseUser } from "@/features/user/types.ts";
 
 const QUERY_TIMEOUT = 300; // ms
 
+const SEARCH_TARGETS_BY_TYPE: Record<SearchType, string> = {
+    song: "songs",
+    album: "albums",
+    playlist: "playlists",
+    user: "users",
+    artist: "artists",
+};
+
 interface SearchWindowProps {
     onItemSelect?: (obj: AttachmentObj) => void;
     songMode?: "container" | "card";
+    type?: SearchType;
 }
 
-export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowProps) {
+export function SearchWindow({ onItemSelect, songMode = "card", type }: SearchWindowProps) {
     const [query, setQuery] = useState("");
     const [debouncedQuery] = useDebounce(query, QUERY_TIMEOUT);
 
-    const { isSuccess, error, data, refetch, isPlaceholderData } = useSearchResults(debouncedQuery);
+    const { isSuccess, error, data, refetch, isPlaceholderData } = useSearchResults({
+        q: debouncedQuery,
+        type,
+    });
+    const searchTargets = type
+        ? SEARCH_TARGETS_BY_TYPE[type]
+        : "songs, albums, artists, playlists, and users";
 
     const shouldShowResults = debouncedQuery.trim().length > 0 && isSuccess;
 
@@ -114,7 +130,7 @@ export function SearchWindow({ onItemSelect, songMode = "card" }: SearchWindowPr
                 {debouncedQuery.trim().length === 0 && !data && (
                     <EmptyState
                         variant="inline"
-                        message="Start typing to search songs, albums, artists, playlists, and users"
+                        message={`Start typing to search ${searchTargets}`}
                     />
                 )}
 

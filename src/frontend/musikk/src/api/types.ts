@@ -1,8 +1,10 @@
-import { components } from "@/api/openapi.gen.ts";
+import { components, operations } from "@/api/openapi.gen.ts";
 
 export type UUID = string;
 
 export type ApiSchemas = components["schemas"];
+
+export type ApiOperations = operations;
 
 export interface PaginatedRes<T> {
     count: number;

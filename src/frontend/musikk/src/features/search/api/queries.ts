@@ -3,6 +3,7 @@ import { ApiSchemas } from "@/api/types.ts";
 import { Collection, CollectionSong } from "@/features/collections/types.ts";
 import { SearchURLs } from "@/features/search/api/endpoints.ts";
 import { searchKeys } from "@/features/search/api/queryKeys.ts";
+import { SearchParams } from "@/features/search/types.ts";
 import { BaseUser } from "@/features/user/types.ts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
@@ -14,9 +15,9 @@ interface SearchResults {
     artists: BaseUser[];
 }
 
-async function performSearch(query: string): Promise<SearchResults> {
+async function performSearch(params: SearchParams): Promise<SearchResults> {
     const res = await api_client.get<ApiSchemas["SearchResults"]>(SearchURLs.searchMain, {
-        params: { q: query },
+        params,
     });
     const { songs, playlists, albums, users, artists } = res.data;
 
@@ -29,11 +30,11 @@ async function performSearch(query: string): Promise<SearchResults> {
     };
 }
 
-export function useSearchResults(query: string) {
+export function useSearchResults(params: SearchParams) {
     return useQuery({
-        queryKey: searchKeys.result(query),
-        queryFn: () => performSearch(query),
-        enabled: !!query.trim(),
+        queryKey: searchKeys.result(params),
+        queryFn: () => performSearch(params),
+        enabled: !!params.q.trim(),
         placeholderData: keepPreviousData,
     });
 }
