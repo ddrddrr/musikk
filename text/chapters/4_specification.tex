@@ -1,6 +1,6 @@
 \chapter{Specification}\label{ch:specification}
 
-This chapter presents the application’s selected features and specifies them as requirements.
+This chapter presents the application's selected features and specifies them as requirements.
 The requirements and the use cases were chosen by the author without user interviews.
 Capitalized terms represent concepts of the application~(\hyperref[sec:domain_model]{Domain Model}).
 
@@ -9,40 +9,42 @@ Capitalized terms represent concepts of the application~(\hyperref[sec:domain_mo
 The goal of the thesis is to combine standard features of an audio streaming service
 with the communication features that the survey and the platform review in \chapterref{ch:platforms} support.
 
-In this thesis, standard streaming features are the features that every major streaming service has,
-such as the services reviewed in \chapterref{ch:platforms}.
+In this thesis, standard streaming features are those that every major streaming service offers,
+including the services reviewed in \chapterref{ch:platforms}.
 The application primarily includes the features that a User needs to listen to music.
-These are Playback with a Playback Queue, search, browsing of new music, and a library of Liked Songs, Playlists, and History.
-Other four common features are left out (for example, licensing), see \hyperref[sec:left_out]{Won't Have Features} for more detail.
+These are Playback with a Playback Queue, search, browsing of new music, Playlists, and a personal library.
+The library holds Liked Songs, History, and the Collections that the User liked or created.
+Four other standard features, for example licensing, are left out of the scope~(\hyperref[sec:left_out]{Won't Have Features}).
 
 The application also adds two features to Playback.
-All tabs of a User show the same Playback, so the User can control it from any tab, for example pause a Song that plays on another computer.
+First, Playback is synchronized across all browser tabs of the User, and the User can control it from any tab.
+For example, the User can pause a Song that is playing on another computer.
 Only the tab that the User chooses plays the audio, so that the Song does not play twice.
-In addition, Songs differ in loudness, and loudness normalization brings them to about the same level~\parencite{spotify_volume_normalization},
+Second, Songs can differ in loudness, and loudness normalization brings them to about the same level~\parencite{spotify_volume_normalization},
 so the User does not have to change the volume between Songs.
 
-Alongside the standard streaming features, the application includes the three main communication features of social network sites: Chats, Posts, and Comments~(\chapterref{ch:intro}), as well as Friend Activity.
-Each feature supports communication in a different way:
+Alongside the standard streaming features, the application includes Friend Activity and three ways to communicate: Chats, Posts, and Comments.
+Each of the three supports communication in a different way:
 \begin{itemize}
     \item \textbf{Chats}: A Chat lets the User communicate with people they already know.
     Many respondents chose to send links through messaging apps~(Question~\ref{q:share_method}),
     and those who did were more interested in communication features than those who did not~(Figure~\ref{fig:survey_social_features}).
-    \item \textbf{Posts}: Posts reach all Users through the global post Feed and the User Profile.
+    \item \textbf{Posts}: Posts reach all Users through the global Feed and the User Profiles of their authors.
     They help Users who do not know many people with similar taste to find these people~(Questions~\ref{q:similar_taste} and~\ref{q:connect}).
-    \item \textbf{Comments}: Comments on public Albums and Playlists or Songs let Users discuss the music with others who share their interest.
+    \item \textbf{Comments}: Comments on Songs and on public Albums and Playlists let Users discuss the music with others who share their interest.
 \end{itemize}
 
 Every Post, Comment, and Chat message can have an Attachment.
-An attached Song can be played where it is shared, keeping the music and conversation in the same application.
+An attached Song can be played where it is shared, so the music and the conversation stay in the same application.
 
-As for Friend Activity, it lets Users find new music through their Friends and can help start conversations about this new music.
+Friend Activity lets Users find new music through their Friends and can help start conversations about this new music.
 
 
 \section{Domain Model}\label{sec:domain_model}
 Figures~\ref{fig:domain_music} and~\ref{fig:domain_social} show the domain model of the application~(its entities and their relations)
 as UML~\parencite{uml} class diagrams.
 The model is split into a music part and a social part.
-User, Song, and Collection belong to both parts, so they appear in both figures.
+The User, Song, and Collection entities belong to both parts, so they appear in both figures.
 
 \begin{figure}[htbp]
     \centering
@@ -61,17 +63,15 @@ User, Song, and Collection belong to both parts, so they appear in both figures.
 The figures show the main entities of the application, and the following list defines
 the other terms used throughout the thesis and describes some of the entities:
 \begin{itemize}
-    \item \textbf{Anonymous User} and \textbf{User}: An Anonymous User has not logged in, while a User has.
+    \item \textbf{Anonymous User} and \textbf{User}: An Anonymous User is someone who has not logged in. A User is someone who has logged in.
     \item \textbf{Artist}: A User who can also create Albums and upload Songs.
     \item \textbf{Follower} and \textbf{Friend}: A User who follows another User is a Follower of that User.
     Two Users who follow each other are Friends.
     \item \textbf{Publication}: A Post, a Comment, or a Chat message.
-    \item \textbf{Reply}: A Publication that replies to another Publication of the same kind.
-    \item \textbf{Album} and \textbf{Playlist}: An Album holds new Songs that an Artist uploads.
-    Other Users see an Album only after the Artist publishes it.
+    \item \textbf{Reply}: A Publication that answers another Publication of the same type, for example a Comment that answers another Comment.
+    \item \textbf{Album} and \textbf{Playlist}: An Album holds Songs that an Artist uploads, and other Users see it only after the Artist publishes it.
     A Playlist holds Songs that are already in the application, and any User can create one.
-    An Album or a Playlist can be private, so that only its author sees it.
-    Published Albums and Playlists that are not private are public.
+    Both are either public or private, and only the owner sees a private one.
     \item \textbf{Liked Songs} and \textbf{History}: Private Collections that the application keeps for every User.
     Liked Songs holds the Songs that the User liked, and History holds the Songs that the User played.
     \item \textbf{Playback Device}: One browser tab in which a User has the application open.
@@ -79,17 +79,14 @@ the other terms used throughout the thesis and describes some of the entities:
     The other Playback Devices of the User are passive.
     \item \textbf{Playback}: The current Song of a User, its position, and whether it is paused.
     \item \textbf{Playback Queue}: The Songs a User has added to play next.
-    \item \textbf{Feed}: A list of Posts.
-    Every User has a personal Feed.
-    Only its owner writes Posts on it, except for Replies, which any User can write.
-    The global Feed shows the Posts of all personal Feeds.
-    \item \textbf{User Profile}: The view that shows the User information (name, bio, avatar), their personal Feed, Playlists, and Albums of a User.
-    \item \textbf{Friend Activity}: The Songs that the Friends of a User are playing now.
+    \item \textbf{Feed}: A list of Posts. Every User has a personal Feed, and the global Feed shows the Posts of all personal Feeds.
+    \item \textbf{User Profile}: The view that shows a User's information (display name, bio, avatar), personal Feed, Playlists, and Albums.
+    \item \textbf{Friend Activity}: The Songs that a User's Friends are playing now.
 \end{itemize}
 
 
 \section{Use Cases}\label{sec:use_cases}
-Figure~\ref{fig:use_cases_overview} shows the high-level use cases of the application from the User perspective as a UML use case diagram.
+Figure~\ref{fig:use_cases_overview} shows the high-level use cases of the application from the User's perspective as a UML use case diagram.
 The \hyperref[app:use_cases]{Use Case Diagrams} appendix splits each group of use cases into more detailed parts.
 
 \begin{figure}[htbp]
@@ -109,15 +106,15 @@ Won't Have features were considered and left out of the scope of this thesis.
 Must Have functional requirements:
 \begin{enumerate}
     \item\label{fr:sign_up} Anonymous Users can sign up with an email address as a User or as an Artist, confirm the address, and log in.
-    \item\label{fr:profile} Users can edit their User Profile, namely the display name, bio, and avatar.
+    \item\label{fr:profile} Users can edit the information on their User Profile: the display name, bio, and avatar.
     \item\label{fr:playback_control} Users can play Songs and Collections and control Playback: pause, resume, seek, skip, and change the volume.
-    \item\label{fr:queue} Users can add Songs and Collections to the Playback Queue, remove them, and clear the Playback Queue.
+    \item\label{fr:queue} Users can add Songs and Collections to the Playback Queue, remove Songs from it, and clear the Playback Queue.
     \item\label{fr:likes} Users can like Songs and Collections.
     \item\label{fr:personal_items} Users can see their Liked Songs, the Collections they liked or created, and their History in a personal library.
     \item\label{fr:playlists} Users can create public or private Playlists, delete them, and add Songs to them or remove Songs from them.
     \item\label{fr:upload} Artists can create public or private Albums, upload Songs to them, and publish an Album once all of its Songs are processed. The application rejects files that fail its checks, and the Artist can retry the upload of a failed Song.
-    \item\label{fr:search} Users can search Songs, Albums, Playlists, Users, and Artists.
-    \item\label{fr:browse_new} Users can browse the newest Playlists and Albums, and the Collections that the Users they follow and their Friends created or liked.
+    \item\label{fr:search} Users can search for Songs, Albums, Playlists, Users, and Artists.
+    \item\label{fr:browse_new} Users can browse the newest Playlists and Albums. They can also browse the Collections that their followed Users and Friends created or liked.
     \item\label{fr:user_profiles} Users can open the User Profiles of other Users.
     \item\label{fr:follow} Users can follow or unfollow other Users. They can see their own Followers, followed Users, and Friends.
     \item\label{fr:posts} Users can write Posts on their personal Feed and read the personal Feeds of other Users and the global Feed.
@@ -133,8 +130,8 @@ Should Have functional requirements:
     \setcounter{enumi}{18}
     \item\label{fr:device_choice} Users can choose which of their Playback Devices plays the audio.
     \item\label{fr:loudness} Users can turn loudness normalization on or off.
-    \item\label{fr:typing} Users see a typing indicator while another User writes a Comment or a Chat message.
-    \item\label{fr:notifications} Users get a Notification about a Reply to their Post or Comment, a new Follower, or a new Chat message.
+    \item\label{fr:typing} Users see a typing indicator while another User is writing a Comment or a Chat message.
+    \item\label{fr:notifications} Users get a Notification about a new Follower, a new Chat message, or a Reply to their Post or Comment.
     \item\label{fr:feed_filter} Users can filter the global Feed by their relation to the authors.
     \item\label{fr:chat_attachments} Users can see all Attachments shared in a Chat.
 \end{enumerate}
@@ -143,24 +140,24 @@ Should Have functional requirements:
 \section{Non-Functional Requirements}\label{sec:nonfunctional_requirements}
 Must Have non-functional requirements:
 \begin{enumerate}
-    \item\label{nfr:users_only} Only logged-in Users can use the application. Anonymous Users can only sign up, confirm their email address, and log in.
+    \item\label{nfr:users_only} Only Users can use the application. Anonymous Users can only sign up, confirm their email address, and log in.
     \item\label{nfr:xss_csrf} The application protects against cross-site scripting~(XSS)~\parencite{owasp_xss} and cross-site request forgery~(CSRF)~\parencite{owasp_csrf}.
     \item\label{nfr:encryption} All traffic between the browser and the server is encrypted~\parencite{owasp_tls}.
-    \item\label{nfr:error_message} After an unexpected error, the application stays on the screen and shows a message without technical details.
+    \item\label{nfr:error_message} After an unexpected error, the application keeps running and shows a message without technical details.
     \item\label{nfr:playback_start} Playback of a Song starts before all of its audio is loaded.
     \item\label{nfr:continuous_playback} Playback does not stop when the User moves to another part of the application.
     \item\label{nfr:adaptive} Playback adapts to the speed of the connection.
-    \item\label{nfr:load_ahead} The application keeps only a short forward buffer of audio ahead of the Playback position, not the whole Song.
+    \item\label{nfr:load_ahead} The application keeps only a short forward buffer of audio, not the whole Song.
 \end{enumerate}
 
 Should Have non-functional requirements:
 \begin{enumerate}
     \setcounter{enumi}{8}
-    \item\label{nfr:search} Search results update while the User types, and a query with a small typo still finds the result~\parencite{amazon_music_spell_correction}.
+    \item\label{nfr:search} Search results update while the User types, and a query with a small typo still finds the intended result~\parencite{amazon_music_spell_correction}.
     \item\label{nfr:device_sync} All Playback Devices of a User show the same Song, and the passive ones follow
     the Playback position of the active one.
-    \item\label{nfr:live_updates} New Chat messages, Comments, Notifications, and typing indicators appear without a reload,
-    and changes to the library, the profile, the Playback Queue, and uploads appear in all open tabs of the User.
+    \item\label{nfr:live_updates} New Chat messages, Comments, Notifications, and typing indicators appear without a reload.
+    Changes to the library, the User Profile, the Playback Queue, and the status of uploads appear in all of the User's open tabs.
     \item\label{nfr:lossless} Songs uploaded in a lossless format can be played in lossless quality~\parencite{apple_music_lossless,spotify_audio_quality}.
     \item\label{nfr:mobile} The application works in mobile browsers as well as in desktop browsers.
 \end{enumerate}
@@ -169,10 +166,10 @@ Should Have non-functional requirements:
 \section{Won't Have Features}\label{sec:left_out}
 Five features were left out.
 Four of them are features every major streaming service has:
-a recommendation engine, offline playback, licensing, and Digital Rights Management~(DRM)~\parencite{spotify_recommendations,spotify_offline,spotify_getting_music,amazon_10k_2025}.
+a recommendation engine, offline playback, licensing, and digital rights management~(DRM)~\parencite{spotify_recommendations,spotify_offline,spotify_getting_music,amazon_10k_2025}.
 They are needed for a production-ready application.
 However, they are not required for the goal of the thesis.
 The \hyperref[app:wont_have]{Features Needed for Production Use} appendix describes the work that each of them would need.
 
 The other is timestamped comments on Songs, which two of the 45 respondents asked for~(Question~\ref{q:other_features}).
-Regular Comments were chosen instead, so that commenting experience is unified between Songs and Collections.
+Regular Comments were chosen instead, so that the commenting experience is the same for Songs and Collections.

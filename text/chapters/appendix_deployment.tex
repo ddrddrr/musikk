@@ -1,5 +1,5 @@
 \chapter{Deployment}\label{app:deployment}
-This appendix gives the steps for running the application from its source code on a new machine, with the same Docker setup as musikk.stream.
+This appendix gives the steps for running the application from its source code on a new machine, with the same Docker setup as the demo instance at musikk.stream.
 The \path{README.md} file in the root folder of the source code has the same steps, plus the development setup.
 
 \section{Versions}
@@ -35,19 +35,19 @@ The Backend packages are listed in \path{src/backend/uv.lock}, and the Frontend 
 \section{Supported Platforms}
 The application runs on these platforms:
 \begin{itemize}
-    \item Debian and Ubuntu, on x86\_64 and arm64,
-    \item macOS on Apple Silicon,
+    \item Debian and Ubuntu on x86\_64 and arm64.
+    \item macOS on Apple Silicon.
     \item Windows through WSL2 only.
 \end{itemize}
-On Windows, the source code has to be cloned with the git inside WSL into the Linux file system,
+On Windows, the source code has to be cloned with Git inside WSL into the Linux file system,
 for example into \path{~/musikk}, and not into a folder under \path{/mnt/c}.
 Every command runs in the WSL shell, because PowerShell and cmd are not supported.
 Other Linux distributions and Podman were not tested.
 
 \section{Steps}
 Follow these steps to run the application locally.
-The section \hyperref[sec:public_server]{Public Server} lists the changes for a public server.
-Each \texttt{make} target wraps one \texttt{docker compose} command in the \path{Makefile},
+The \hyperref[sec:public_server]{Public Server} section lists the changes for a public server.
+Each \texttt{make} target in these steps wraps one \texttt{docker compose} command,
 so the \texttt{make} tool is optional.
 \begin{enumerate}
     \item Install Docker:
@@ -55,7 +55,7 @@ so the \texttt{make} tool is optional.
         \item macOS on Apple Silicon: Docker Desktop.
         \item Windows: WSL2 with Ubuntu, and either Docker Desktop with the WSL integration turned on,
         or Docker Engine installed inside WSL\@.
-        \item Debian and Ubuntu: Docker Engine with the Compose plugin from the repository of Docker.\footnote{\url{https://docs.docker.com/engine/install/}}
+        \item Debian and Ubuntu: Docker Engine with the Compose plugin from Docker's repository.\footnote{\url{https://docs.docker.com/engine/install/}}
         If \texttt{docker} needs \texttt{sudo} on the machine, put \texttt{sudo} before the commands below.
     \end{itemize}
 
@@ -88,13 +88,13 @@ make run-local-docker-seed
 
     \item Open \path{http://localhost} and log in with one of the printed accounts.
     A new User can also sign up, and with the switch ``I'm an artist'' turned on, the new account is an Artist.
-    The application sends no emails in this setup, so a new account works right away.
+    The application sends no emails in this setup, so a new account works immediately.
 
     \item Check the upload and Playback.
     Log in as an Artist, click ``Upload'' in the header, and fill in the details of the Album.
-    On the next page, enter a title for the Song, add a WAV or FLAC file, and click ``Upload Songs''.
+    In the next view, enter a title for the Song, add a WAV or FLAC file, and click ``Upload Songs''.
     When the Song is ready, click ``Create Album'', which publishes the Album, and play the Song.
-    Open the application in a second tab: its Devices list in the player bar shows both tabs,
+    Open the application in a second tab: the Devices list in the player bar shows both tabs,
     and the second tab follows the position of the first one.
 
     \item Stop the containers with Ctrl+C in the first terminal, or with \texttt{make run-local-docker-down}.
@@ -111,20 +111,20 @@ and an account with a mail service, such as Mailgun.
 The steps are the same as on a local machine, with these changes:
 \begin{itemize}
     \item Step~\ref{step:deploy_env} copies \path{.env-server-example} instead of \path{.env-docker-example}.
-    Every value that this file marks with \texttt{!!!SET} gets a new value:
+    Every value that this file marks with \texttt{!!!SET} has to be replaced:
     \texttt{SECRET\_KEY}, \texttt{SIGNUP\_PASSWORD}, the passwords of the Database and Redis, and the key of the mail service.
     When \texttt{SIGNUP\_PASSWORD} is set, the sign-up form asks for it, so only people with the password can create an account.
     \texttt{EMAIL\_DELIVERY\_BACKEND} selects the mail service, which is Mailgun in this file.
     A value must not contain \texttt{\$}, because Docker Compose reads it as the start of a variable.
     \item The file has the domain musikk.stream in \texttt{SERVICE\_URL}, \texttt{FRONTEND\_URL}, and \texttt{DJANGO\_ALLOWED\_HOSTS}.
-    Another domain goes into these values and into the first line of \path{src/frontend/Caddyfile.prod}.
+    Another domain replaces musikk.stream in these values and in the first line of \path{src/frontend/Caddyfile.prod}.
     The Proxy then gets the TLS certificate for the domain automatically.
     The mail values \texttt{MAILGUN\_SENDER\_DOMAIN}, \texttt{DEFAULT\_FROM\_EMAIL}, and \texttt{SERVER\_EMAIL} use mail.musikk.stream,
-    which changes to a domain that is verified with the mail service.
+    which has to be changed to a domain that is verified with the mail service.
     \item The file leaves out the lines that turn off secure cookies, the redirect to HTTPS, and the email confirmation.
-    It also leaves out the line that selects the configuration of the Proxy for a local run.
+    It also leaves out the line that selects the Proxy configuration for a local run.
     Without these lines, the secure defaults apply, so a new User has to confirm the email address before the first login.
     \item Step~\ref{step:deploy_start} runs the \texttt{docker compose} command with \texttt{up -d --build} instead of \texttt{up --build},
-    which starts the containers in the background.
+    so the containers run in the background.
     \item Step~\ref{step:deploy_seed} is optional.
 \end{itemize}

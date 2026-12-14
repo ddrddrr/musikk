@@ -44,7 +44,7 @@ Collection <|-- History
 
 ' Playback.
 User "1" -- "1" Playback : has >
-Playback "1" -- "0..*" Device : shown on >
+Playback "1" -- "0..*" Device : < shows and controls
 Playback "1" -- "1" Queue : takes next Song from >
 Playback "0..*" -- "0..1" Song : has current >
 Queue "0..*" -- "0..*" Song : contains >

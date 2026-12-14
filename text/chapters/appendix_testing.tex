@@ -1,13 +1,13 @@
 \chapter{User Test Tasks and Backend Tests}\label{app:testing}
-This appendix lists the 10 tasks of the user test~(\hyperref[sec:user_testing]{User Testing} in \chapterref{ch:user_testing_improvements}) with the wording of the form,
-and it gives the command that runs the automated tests of the Backend~(\hyperref[sec:functional_testing]{Functional Testing}).
+This appendix lists the ten tasks of the user test~(\hyperref[sec:user_testing]{User Testing} in \chapterref{ch:user_testing_improvements}) with the exact wording of the form,
+and it gives the command that runs the automated Backend tests~(\hyperref[sec:functional_testing]{Functional Testing}).
 
 \section{User Test Tasks}
-The form opened with a link to the application and said that it works on desktops only.
+The form opened with a link to the application and said that it works only in desktop browsers.
 After each task, the form asked for the outcome
 (``Completed without help'', ``Completed but needed help or hints'', or ``Failed / gave up''),
-for the difficulty from 1 to 5, and ``Anything worth mentioning?''.
-Tasks 2, 4, and 10 also asked one extra question, which is given under the task.
+for the difficulty from 1 to 5, and for an answer to ``Anything worth mentioning?''
+Tasks 2, 4, and 10 each also asked one extra question, which is given under its task.
 
 \begin{enumerate}
     \item \textbf{``Sign up and set up your profile''} \\
@@ -43,7 +43,7 @@ Tasks 2, 4, and 10 also asked one extra question, which is given under the task.
     Go to the connections tab and verify that the user shows under `followed'.
     Optionally, If they are currently playing something, check whether you can see it in the friend activity view.''
 
-    The user ddrddrr is the account of the author.
+    The User ddrddrr is the author's account.
 
     \item \textbf{``Post on your feed and comment on an album''} \\
     ``Create a new publication on your feed. Create a reply to it with an attached song.
@@ -67,8 +67,8 @@ Tasks 2, 4, and 10 also asked one extra question, which is given under the task.
 \end{enumerate}
 
 \section{Backend Tests}
-The tests of the Backend can run in the container of the Server.
-With the containers of the \hyperref[app:deployment]{Deployment} appendix running, this command runs all of them:
+The Backend tests can run in the Server container.
+With the containers from the \hyperref[app:deployment]{Deployment} appendix running, this command runs all the tests:
 % TODO: run this command at the submitted commit and check that all tests pass.
 \begin{minted}{bash}
 docker compose --env-file .env.prod -f docker-compose-prod.yml \

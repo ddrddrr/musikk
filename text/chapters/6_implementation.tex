@@ -1,15 +1,12 @@
 \chapter{Implementation}\label{ch:implementation}
 
-This chapter describes the built application and its main features.
-Most sections follow the same running example: an Artist uploads an Album, and a User plays it in two browser tabs on two computers.
-The User's Friend then sends the User a Song from the Album in a Chat.
+This chapter describes the implemented application and its main features.
 
 
 \section{System Overview}\label{sec:system_overview}
 Figure~\ref{fig:architecture} shows the services of the application in the C4 container notation~\parencite{c4_model}.
-The Frontend communicates to the Backend only through the Proxy. 
+The Frontend communicates with the Backend only through the Proxy, which serves both under the same domain.
 In addition, the Proxy serves static files and media files (images, audio) for the Frontend.
-The Proxy is a Caddy~\parencite{caddy} web server, chosen because it manages TLS certificates by itself~\parencite{caddy_https}.
 
 \begin{figure}[htbp]
     \centering
@@ -19,7 +16,7 @@ The Proxy is a Caddy~\parencite{caddy} web server, chosen because it manages TLS
 \end{figure}
 
 The Backend consists of the Server and the Worker.
-The server processes client requests and manages data.
+The Server processes client requests and manages data.
 The Worker runs all background tasks: it prepares the uploaded Songs for streaming, sends emails,
 and runs the periodic cleanups.
 
@@ -27,8 +24,8 @@ The Frontend reads and changes data over the HTTP API,
 and each tab also keeps one WebSocket connection to the Server.
 Over this WebSocket connection, the Frontend sends \emph{actions}, such as a Playback pause,
 and the Server sends \emph{events}, such as the new Playback position.
-The Server hands the background tasks to the Worker through a queue in Redis,
-and both the Server and the Worker send WebSocket events through Redis as well~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
+Redis is used to queue the background tasks that the Server hands to the Worker
+and to pass on the WebSocket events that both the Server and the Worker send~(\hyperref[sec:other_technologies]{Other Technologies} in \chapterref{ch:planning}).
 
 The Proxy, Server, Worker, Database, and Redis run as Docker containers managed by Docker Compose~\parencite{docker_compose}.
 The \hyperref[app:deployment]{Deployment} appendix gives the steps to run the application,
@@ -41,7 +38,7 @@ The header and the player bar belong to one layout component, which stays on the
 When the User opens another view, the browser does not load a new page.
 Instead, the Frontend uses React Router~\parencite{reactrouterdom} to replace only the content between the header and the player bar.
 The audio element is in the player bar, so it is never removed, and Playback does not stop.
-If a view fails while it renders, an appropriate error message is rendered instead, while the header, the player bar, and Playback stay.
+If a view fails while it renders, an appropriate error message is shown instead, while the header, the player bar, and Playback keep working.
 
 \begin{figure}[htbp]
     \centering
@@ -74,7 +71,7 @@ Figure~\ref{fig:album_upload} shows the upload of one Song.
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{diagrams/behavior/audio_upload}
-    \caption[The upload of one Song]{The upload of one Song.}
+    \caption{The upload of one Song}
     \label{fig:album_upload}
 \end{figure}
 
@@ -82,22 +79,22 @@ Each upload request contains an \emph{operation ID} (step 1).
 If the Frontend sends the same request again after a lost response,
 the Server finds the Song with this ID and returns it instead of creating a second one.
 The Server saves the uploaded file (step 2) and validates it (step 3).
-The validation runs inside the upload request and not in the Worker, since it is fast,
-and a file that is not valid is rejected right away.
+The validation runs inside the upload request and not in the Worker, since it is fast
+and lets the Server immediately reject a file that is not valid.
 
 For a valid file, the Server saves the Song with the status queued and creates a processing task for the Worker.
 The Worker processes the Song in the background,
 so the response does not wait until it finishes.
-The \hyperref[app:audio_details]{Audio Processing Pipeline Details} appendix gives the details of the validation and of the encoded versions.
+The \hyperref[app:audio_details]{Audio Processing Details} appendix gives the details of the validation and of the encoded versions.
 
-When the Worker changes the status of a Song, it sends a WebSocket event to the tab of the Artist (step 11),
+When the Worker changes the status of a Song, it sends a WebSocket event to the Artist's tabs (step 11),
 and the upload view loads the status of each Song again (step 12).
 A failed Song shows the reason for the failure, and a button lets the Artist upload the same file again.
 
 
 \section{Music Library}\label{sec:music_library}
-Figure~\ref{fig:ui_album} shows the Album from the running example after it is published, with the Comments of one of its Songs.
-The Comment list opens next to the Song list, so the User can comment on several Songs or on the Collection without leaving the view.
+Figure~\ref{fig:ui_album} shows a published Album with the Comments of one of its Songs.
+The Comment list opens next to the Song list, so the User can comment on several Songs or on the Album without leaving the view.
 
 \begin{figure}[htbp]
     \centering
@@ -111,9 +108,9 @@ The home view in Figure~\ref{fig:ui_home} lists the newest Playlists and Albums,
 and the Collections that followed Users and Friends have created or liked.
 
 Liked Songs, History, Playlists, and Albums are the four types of Collections in Figure~\ref{fig:domain_music}, and all four open in the same view as the Album.
-They have the same fields, so one table with a field for the type stores all of them, which is known as \emph{single table inheritance}~\parencite{fowler_peaa}.
+They have the same fields, so one table with a field for the type stores all of them, a pattern known as \emph{single table inheritance}~\parencite{fowler_peaa}.
 Hence one set of endpoints on the Backend and one view on the Frontend can work with all four types, for example to create or delete a Playlist.
-In return, each shared endpoint has to check the type, because the types allow different actions.
+However, each shared endpoint has to check the type, because the types allow different actions.
 For example, only Artists can create Albums, and Liked Songs and History can be neither created nor deleted.
 
 
@@ -121,7 +118,7 @@ For example, only Artists can create Albums, and Liked Songs and History can be 
 Figure~\ref{fig:queue} shows the Playback Queue, which the User opens from the player bar.
 The next Song always comes from the Playback Queue first.
 When the Playback Queue is empty, Playback continues with the next Song of the Collection that the User is playing.
-The Server keeps one Playback Queue for each User, so all open tabs of the User show the same one.
+The Server keeps one Playback Queue for each User, so all of the User's open tabs show the same one.
 
 \begin{figure}[htbp]
     \centering
@@ -130,23 +127,24 @@ The Server keeps one Playback Queue for each User, so all open tabs of the User 
     \label{fig:queue}
 \end{figure}
 
-The Frontend plays the audio with Shaka Player in its default settings and has no loading code of its own,
-so the audio loads as described in \hyperref[sec:audio_delivery]{Audio Delivery}.
-With these settings, the forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
+The Frontend plays the audio with Shaka Player and uses the player's default settings.
+Shaka Player loads the manifests and segments itself~(\hyperref[sec:audio_delivery]{Audio Delivery} in \chapterref{ch:planning}).
+With the default settings, its forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
 
-The application also lets the User turn loudness normalization on or off.
-The Worker measures the perceived loudness of each Song once, when it processes the upload~(\hyperref[app:audio_loudness]{Loudness Measurement}).
-The Frontend passes all audio through the Web Audio API~\parencite{web_audio_api}, which lets it change the loudness of each Song
-so that all Songs sound about equally loud. The volume changes only in the browser, and the files themselves stay intact.
+Loudness normalization makes all Songs sound about equally loud, and the User can turn it on or off.
+The Worker measures the perceived loudness of each Song once, when it processes the upload~(\hyperref[app:audio_loudness]{Loudness Measurement} in the \hyperref[app:audio_details]{Audio Processing Details} appendix).
+The Frontend then passes all audio through the Web Audio API~\parencite{web_audio_api}, which lets it change the loudness of each Song.
+The loudness changes only in the browser, and the files themselves stay intact.
 Hence the same audio files serve Users with normalization on and off.
+
+The Frontend also uses the Web Audio API to fade the sound out and in at a pause, a seek, or a change of the Song,
+so that the User hears no click~(\hyperref[app:audio_playback]{Playback in the Browser} in the same appendix).
 Safari does not pass the audio of a stream to the Web Audio API~\parencite{webkit_mse_webaudio,webkit_hls_webaudio},
-so normalization does not work in Safari.
+so normalization and the fades do not work in Safari.
 
 
 \section{Playback on Several Playback Devices}\label{sec:playback}
-Only the Active Playback Device of the User plays the audio.
-The passive Playback Devices show the same Song and follow the position of the active one but do not load or play any audio.
-The User chooses which Playback Device plays the audio in the Devices list of the player bar~(Figure~\ref{fig:devices_list}).
+Only the Active Playback Device plays the audio, and the User chooses it in the Devices list of the player bar~(Figure~\ref{fig:devices_list}).
 
 \begin{figure}[htbp]
     \centering
@@ -155,33 +153,13 @@ The User chooses which Playback Device plays the audio in the Devices list of th
     \label{fig:devices_list}
 \end{figure}
 
-A Playback Device becomes active when the User picks it in the Devices list,
-or when no Playback Device is active and the User presses play or seeks on it.
+A Playback Device becomes active when the User picks it in the Devices list, or presses play or seeks on it while none is active.
 The Server never chooses one, because it cannot know which tab the User is using,
-and browsers allow audio to play only after the User has clicked or pressed a key on the page~\parencite{mdn_autoplay,chrome_autoplay}.
-Playback pauses when the active tab closes or when the User makes another Playback Device active,
-so that the next Playback Device does not start playing on its own.
+and browsers usually allow audio to play only after the User has clicked or pressed a key on the page~\parencite{mdn_autoplay,chrome_autoplay}.
+For the same reason, Playback pauses when the tab of the Active Playback Device closes or the User makes another one active,
+so that no Playback Device starts playing on its own.
 
-Synchronization between the Active Playback Device and the passive Playback Devices happens through the reports of the Active Playback Device.
-After each change, such as a play, a pause, or a seek, it reports to the Server whether the Song plays and its position.
-The Server writes the report into the stored Playback of the User in the Database.
-Then it sends the whole stored Playback, together with which Playback Device is active, to every Playback Device as a \emph{snapshot}.
-Between reports, passive Playback Devices update the play time slider by themselves: they add position in the last report and the elapsed time since that report.
-This estimate lessens the load, because the Server stores and sends fewer reports than it would if the Active Playback Device reported its position continuously~\parencite{cast_media,mpris_player}.
-
-The time of the report comes from the clock of the Server, which can differ from the clock of the tab.
-Every snapshot therefore also contains the Server's current time, which lets the tab estimate the difference between the two clocks.
-The estimate ignores how long the snapshot takes to arrive, so the estimated position is behind the real one by that amount.
-
-A pause, a resume, or a seek on a passive Playback Device goes through the Server to the Active Playback Device,
-which applies it and reports the result.
-The Server replaces the stored Playback only after the report from the Active Playback Device.
-This is done because the change on the Active Playback Device can fail, and then the actual audio does not change.
-Until the report arrives, the stored Playback and the other passive Playback Devices keep the old state,
-while the tab where the User clicked already shows the change.
-
-Figure~\ref{fig:playback_sync} shows the running example: the User listens in the first tab and pauses in the second tab.
-The pause is stored only after the first tab has paused the audio and reported it (steps 9 to 11).
+Figure~\ref{fig:playback_sync} shows a User who first listens in one tab and then pauses in another.
 
 \begin{figure}[htbp]
     \centering
@@ -190,17 +168,31 @@ The pause is stored only after the first tab has paused the audio and reported i
     \label{fig:playback_sync}
 \end{figure}
 
-A change of Song and a change of the volume take other paths than a pause, a resume, or a seek.
-A change of Song goes over the HTTP API, because it also changes the Playback Queue, which the Server keeps for the User.
-The Server therefore applies and stores the change itself.
-The volume belongs to a Playback Device, not to Playback, so the Server keeps it with the Playback Device and sends it with the Devices list.
+After each change, the Active Playback Device reports to the Server whether the Song is playing and what its position is.
+The Server saves the report in the Database.
+Then it sends the new state of the User's Playback to all Playback Devices as a \emph{snapshot} (steps 1 to 4).
+A Playback Device that opens while a Song is playing also gets a snapshot, but the report in it may have been saved minutes earlier.
+Between snapshots, the passive Playback Devices move the position slider forward on their own while the Song is playing.
+Each snapshot contains the reported Song position and two timestamps from the Server's clock:
+the time of the report, when the Server saved it, and the send time, when the Server sent the snapshot.
+Each passive Playback Device also records the arrival time of the snapshot on the clock of the User's computer.
+From these values, it estimates the Server time now and the Song position now:
+\begin{align*}
+    & \text{clock offset} = \text{send time} - \text{arrival time},\\
+    & \text{Server time now} = \text{computer time now} + \text{clock offset},\\
+    & \text{Song position now} = \text{reported Song position}\\
+    & \qquad + (\text{Server time now} - \text{time of the report}).
+\end{align*}
 
-Since the Server stores the Playback of every User, Friend Activity in the right column of Figure~\ref{fig:ui_home} reads it for each Friend
-and shows the Song that the Friend is playing.
+A pause, a resume, or a seek on a passive Playback Device goes through the Server to the active one, which applies it and reports the result.
+The Server saves the change only after this report (steps 9 to 11), because the Active Playback Device can fail to apply it.
+Until then, only the Playback Device where the User clicked shows the change (step 5).
+
+Since the Server saves the state of every User's Playback, Friend Activity in the right column of Figure~\ref{fig:ui_home} can show the Song that each Friend is playing.
 
 
 \section{Communication}\label{sec:communication}
-Figure~\ref{fig:chat_attachment} shows the Chat in which the Friend from the running example has sent the User a Song.
+Figure~\ref{fig:chat_attachment} shows a Chat in which a Friend has sent the User a Song.
 The attached Song has its own buttons, so the User can play it from the message.
 
 \begin{figure}[htbp]
@@ -212,16 +204,16 @@ The attached Song has its own buttons, so the User can play it from the message.
 
 A Chat message is one type of Publication, like a Post or a Comment~(Figure~\ref{fig:domain_social}).
 A Publication can have an Attachment that points to a Song, a Collection, or a User.
-The Server accepts only public, published Collections and the Songs as Attachments,
+The Server accepts only public, published Collections and the Songs in them as Attachments,
 because every reader of the Publication sees the attached object,
 and other Users must not see a private Playlist or a draft Album.
 
 Like the Collections, all Publications share one table, but without a field for the type.
 Instead, the type follows from the related object they belong to: a Feed, a Collection, a Song, or a Chat.
-Each type of object also has its own \emph{access policy}, which decides who can read the Publications and who can start a thread.
+Each type of object also has its own \emph{access policy}, which decides who can read the Publications and who can start a \emph{thread} (a Publication and its Replies).
 For example, only the members of a Chat can read its messages, and only the owner of a Feed can start a thread in it.
 
-Figure~\ref{fig:feed} shows the Posts of Friends in the Feed tab.
+Figure~\ref{fig:feed} shows the Posts of Friends in the global Feed.
 
 \begin{figure}[htbp]
     \centering
@@ -230,7 +222,7 @@ Figure~\ref{fig:feed} shows the Posts of Friends in the Feed tab.
     \label{fig:feed}
 \end{figure}
 
-The global Feed is able to show random Posts created in the application or to filter the Posts by the relation of their author to the User:
+The global Feed can show all Posts created in the application or filter the Posts by the relation of their author to the User:
 Friends, followed Users, or the User themselves.
 
 A Reply, a Chat message, and a new Follower create a Notification.
@@ -245,14 +237,14 @@ Figure~\ref{fig:notifications} shows one Notification of each type.
 
 \section{Live Updates}\label{sec:live_updates}
 The Server keeps the WebSocket connections in groups in Redis, so it can send each event only to the tabs that need it~(\hyperref[sec:server_client_communication]{Updates in Open Tabs} in \chapterref{ch:planning}).
-The group of a User contains the WebSocket connections of all tabs of this User and receives events such as a new Notification.
-The group of an object (for example, a Chat) called a \emph{topic}, contains the WebSocket connections of the tabs where this object is open
+The group of a User contains the WebSocket connections of all of this User's tabs and receives events such as a new Notification.
+The group of an object (for example, a Chat), called a \emph{topic}, contains the WebSocket connections of the tabs where this object is open
 and receives events such as a new Comment or a typing indicator.
 
 A tab joins the group of its User when its WebSocket connection opens.
 In contrast, it subscribes to the topic of an object when the User opens this object.
 
-Figure~\ref{fig:live_update} follows the Chat message of the running example.
+Figure~\ref{fig:live_update} follows the Chat message from Figure~\ref{fig:chat_attachment}.
 The message itself goes over HTTP (steps 5 and 9), while the WebSocket connection only signals that it has arrived (step 7) and passes on the typing indicator (steps 3 and 4).
 
 \begin{figure}[htbp]
@@ -267,10 +259,10 @@ The Server does not replay the events sent in between, so the Frontend also relo
 
 
 \section{Search}\label{sec:search}
-Search is used to find Songs, Albums, Playlists, Users, and Artists.
+Search finds Songs, Albums, Playlists, Users, and Artists.
 Figure~\ref{fig:search_window} shows the search window, where the results are grouped by their type.
-Like Attachments, search shows only public, published Collections and the Songs in them.
-Hence one search window serves both the search in the header and the dialog in which a User picks an Attachment.
+As with Attachments, search shows only public, published Collections and the Songs in them.
+Hence one search window serves the search in the header, the dialog in which a User picks an Attachment, and the dialog that adds Songs to a Playlist.
 
 \begin{figure}[htbp]
     \centering
@@ -279,25 +271,25 @@ Hence one search window serves both the search in the header and the dialog in w
     \label{fig:search_window}
 \end{figure}
 
-The Frontend uses debounced requests to send partial search strings to the backend and keeps the old results on the screen until the new ones arrive.
-This way, results update while the User types,
+The Frontend uses debounced requests to send partial search strings to the Backend and keeps the old results on the screen until the new ones arrive.
+This way, the results update while the User types,
 without a request for every key press or an empty list between responses.
 The Server ranks the results by the trigram similarity of their names or titles to the query~\parencite{pg_trgm},
-so a query with a small typo still finds the result~(\hyperref[sec:backend]{Backend and Database} in \chapterref{ch:planning}).
+so a query with a small typo still finds the intended result~(\hyperref[sec:backend]{Backend and Database} in \chapterref{ch:planning}).
 
 
 \section{Security}\label{sec:security}
-Most of the authentication features come from external libraries, since it is easy to get wrong~\parencite{dont_write_your_own_auth}.
+Most of the authentication features come from external libraries, since authentication is easy to get wrong~\parencite{dont_write_your_own_auth}.
 The accounts, the login, and the email confirmation come from the django-allauth~\parencite{django_allauth} and dj-rest-auth~\parencite{dj_rest_auth} packages.
-The application adds to the sign-up the choice between a User and an Artist.
+The application adds the choice to sign up as a User or as an Artist.
 The application also has these protections:
 \begin{itemize}
-    \item The Proxy encrypts all traffic with TLS and redirects plain HTTP to HTTPS.
-    \item The Frontend puts all text on the page through React, which escapes it~\parencite{react_legacy_jsx,owasp_react}, and no part of the Frontend inserts raw HTML\@.
-    Together with the CSRF token~(\hyperref[sec:authentication]{Authentication} in \chapterref{ch:planning}), this meets non-functional requirement~\ref{nfr:xss_csrf}.
-    \item Before the Proxy serves an audio file or an image, it asks the Server whether the request comes from a logged-in User.
-    \item The HTTP API limits how many requests it accepts in a minute from one IP address and from one User,
-    so a script cannot try many passwords in a short time.
-    \item The Server accepts a WebSocket handshake only from the domain of the application~\parencite{owasp_websocket}.
-    The browser sends the session cookie with a handshake that any site starts, and the CSRF token does not cover the handshake.
+    \item The Proxy encrypts all traffic with TLS and redirects plain HTTP to HTTPS\@.
+    \item The Frontend renders all text with React, which escapes it~\parencite{react_legacy_jsx,owasp_react}, and no part of the Frontend inserts raw HTML\@.
+    Together with the CSRF token~(\hyperref[sec:authentication]{Authentication} in \chapterref{ch:planning}), this protection meets non-functional requirement~\ref{nfr:xss_csrf}.
+    \item The Proxy serves an audio file or an image only after the Server has authenticated the request.
+    \item The HTTP API limits how many requests it accepts per minute from one IP address and from one User,
+    so a script cannot misuse it, for example by trying many passwords in a short time.
+    \item The WebSocket handshake does not include the CSRF token, so the Server checks its Origin header instead
+    and accepts only handshakes from the application's own domain~\parencite{owasp_websocket}.
 \end{itemize}

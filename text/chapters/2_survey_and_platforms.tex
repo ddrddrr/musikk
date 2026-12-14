@@ -1,7 +1,7 @@
 \chapter{Problem Analysis}\label{ch:platforms}
 
 This chapter presents the results of the music consumption survey and reviews existing streaming services.
-The survey investigated the idea in \chapterref{ch:intro} that users want to communicate on streaming services.
+The survey investigated the claim in \chapterref{ch:intro} that users want to communicate on streaming services.
 It also showed which streaming services respondents used.
 The review then checks whether these or other popular services already offer communication features.
 
@@ -10,23 +10,22 @@ The review then checks whether these or other popular services already offer com
 \subsection{Method}
 The survey ran between 21 April and 3 May 2025, and 119 people answered it.
 The questionnaire was created in Google Forms~\parencite{googleforms} and contained 16 questions.
-Most questions were multiple choice, and some allowed respondents to enter a custom answer under ``other''.
+Most questions were multiple choice, and some allowed respondents to enter a custom answer under ``Other''.
+The survey was shared mainly among the author's friends and family and through social networks and group chats, so the respondents were a convenience sample.
 
-The survey was shared mainly among friends and family and through social networks and group chats, so the respondents were a convenience sample.
-The Results subsection reviews only the questions and answers that the rest of the thesis uses.
+The \hyperref[sec:survey_results]{Results} subsection reviews only the questions and answers that the rest of the thesis uses.
+The \hyperref[app:survey]{Survey Questionnaire and Charts} appendix has the full questionnaire with charts for all questions.%
+\footnote{The form is also available online at \url{https://docs.google.com/forms/d/1vhhAu_SfuHV4xy6JoDaRsM5uCElYn_csTmN8u4ZlpHc/}.}
 
-The appendix \hyperref[app:survey]{Survey Questionnaire and Charts} has the full questionnaire with charts for all questions.%
-\footnote{The form is also available online \url{https://docs.google.com/forms/d/1vhhAu_SfuHV4xy6JoDaRsM5uCElYn_csTmN8u4ZlpHc/}}
-
-\subsection{Results}
+\subsection{Results}\label{sec:survey_results}
 Most respondents were 18 to 30 years old, and nearly all respondents said that they listen to music
 through streaming services~(Figure~\ref{fig:survey_respondents}).
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{charts/survey_respondents}
-    \caption[Age and use of streaming services of the respondents]{Age and use of streaming
-    services of the respondents, from survey Questions~\ref{q:age} and~\ref{q:consumption}.}
+    \caption[Respondents' age and use of streaming services]{Respondents' age and use of streaming
+    services, from survey Questions~\ref{q:age} and~\ref{q:consumption}.}
     \label{fig:survey_respondents}
 \end{figure}
 
@@ -34,13 +33,13 @@ More than half of the respondents said that they share or discuss music with oth
 at least ``a couple of times a month''~(Figure~\ref{fig:survey_sharing}).
 Question~\ref{q:share_method} asked respondents how they shared music.
 Most respondents answered that they share music in person, and about two thirds also answered that they send links from streaming services through messaging apps.
-Many respondents said that they find new music through people they know.
+In addition, many respondents said that they find new music through people they know.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{charts/survey_sharing}
     \caption[Answers about sharing and finding music]{Answers about sharing and finding music,
-    from survey Questions~\ref{q:discovery}, \ref{q:share_frequency}, and~\ref{q:share_method}. Questions~\ref{q:discovery} and~\ref{q:share_method} allowed several answers.}
+    from survey Questions~\ref{q:discovery},~\ref{q:share_frequency}, and~\ref{q:share_method}. Questions~\ref{q:discovery} and~\ref{q:share_method} allowed several answers.}
     \label{fig:survey_sharing}
 \end{figure}
 
@@ -60,8 +59,9 @@ More than half answered ``Yes'', including 34 of the 57 respondents who do not k
 Question~\ref{q:social_features} asked whether respondents would use extra social features on a streaming service.
 All of its examples were communication features:
 ``chat discussions for playlists and songs, feeds with music added by the people you follow, forums, direct messages''.
-Of the 115 respondents, 40 said they would use these features often and 43 said they would use them rarely.
-The remaining 32 responses were grouped as ``not at all'', so 83 of 115 respondents said they would use these features, supporting the claim in \chapterref{ch:intro}.
+Of the 115 respondents who answered it, 40 said they would use these features often, and 43 said they would use them rarely.
+The remaining 32 responses were grouped as ``not at all'', so 83 of 115 respondents said they would use these features.
+This result supports the claim in \chapterref{ch:intro}.
 
 Respondents who share music more often were more interested in these features~(Figure~\ref{fig:survey_social_features}).
 Among those who send links through messaging apps, 34 of 79~(43\,\%) said that they would use the features often,
@@ -89,7 +89,7 @@ The results, in particular the interest in extra social features, may not hold f
     \item Most respondents were 18 to 30 years old.
     \item The form did not ask where the respondents live, but 65 of 118 use Yandex Music or VK Music~(Question~\ref{q:services}),
     which are the two largest music streaming services in Russia~\parencite{yandex_annual_report_2025,vk_results_q3_2025}.
-    Therefore, many of them probably live in Russia.
+    These answers suggest that many of the respondents live in Russia.
 \end{itemize}
 In addition, no question asked whether extra social features would make respondents switch to another streaming service.
 
@@ -102,25 +102,25 @@ The rest of the thesis uses six findings of the survey:
     \item Almost half of the respondents do not know many people with similar music taste~(Questions~\ref{q:similar_taste} and~\ref{q:connect}).
     \item About a third of the respondents would use extra social features on a streaming service often,
     and about as many would use them rarely~(40 and 43 of 115, Question~\ref{q:social_features}).
-    \item Respondents who send links are more interested in social features~(Questions~\ref{q:share_method} and~\ref{q:social_features}).
+    \item Respondents who send links are more interested in extra social features~(Questions~\ref{q:share_method} and~\ref{q:social_features}).
     \item A few respondents asked for timestamped comments~(Question~\ref{q:other_features}).
 \end{itemize}
 
 
 \section{Communication Features on Existing Platforms}\label{sec:platforms_features}
-This section reviews communication features on the six streaming services respondents use most often~(Figure~\ref{fig:survey_services}).
+This section reviews communication features on the six streaming services that respondents selected most often~(Figure~\ref{fig:survey_services}).
 It also checks the five largest music subscription services worldwide~\parencite{midia_shares_2025}.
-Amazon Music and Tencent Music, two of the five largest, are not among the six services selected by the most respondents.
+Amazon Music and Tencent Music, two of the five largest, are not among the six services that respondents selected most often.
 Table~\ref{tab:communication_features} therefore includes Amazon Music alongside those six.
 Tencent Music and the other major Chinese services are discussed after the table.
 
-Apart from the standard communication features, the table also includes Friend Activity, which shows the Songs a User's Friends are currently playing.
-It is included because features like activity updates on social network sites can encourage communication between users~\parencite{social_network_sites}.
+Apart from chats, posts, and comments, the table also includes Friend Activity, which shows the songs a user's friends are currently playing.
+It is included because features such as activity updates on social network sites can encourage communication between users~\parencite{social_network_sites}.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{charts/survey_services}
-    \caption[The most used services of the respondents]{The most used services of the respondents,
+    \caption[The respondents' most used services]{The respondents' most used services,
     from Question~\ref{q:services}, which allowed several answers.}
     \label{fig:survey_services}
 \end{figure}
@@ -149,20 +149,20 @@ It is included because features like activity updates on social network sites ca
 
     \vspace{0.5em}
     \footnotesize
-    \checkmark~has the feature, (\checkmark)~has the feature partially.
+    \checkmark~has the feature. (\checkmark)~has the feature partially.
     $^a$~One-to-one chats only.
-    $^b$~Group chats beta, Canada only.
+    $^b$~Group chats in beta, Canada only.
     $^c$~Posts by artists only.
     Sources: Spotify~\parencite{spotify_chat,spotify_friend_activ}, Apple Music~\parencite{apple_music_friends},
     YouTube Music~\parencite{ytm_comments,ytm_fan_communities}, SoundCloud~\parencite{sc_comments,sc_direct_messages},
     Amazon Music~\parencite{amazon_fan_groups}.
 \end{table}
 
-None of the seven reviewed services offers all three main communication features together.
+None of the seven reviewed services offers chats, posts, and comments together.
 Therefore, users need another app for at least one of them on each service.
 
 However, there are Chinese services that already combine the three features.
-QQ Music and Kugou, both owned by Tencent Music, and NetEase Cloud Music have posts, comments, and one-to-one chats~\parencite{tme_20f_2025,qq_music_privacy,kugou_privacy,netease_privacy,netease_permissions}.
+QQ Music and Kugou (both owned by Tencent Music), and NetEase Cloud Music have posts, comments, and one-to-one chats~\parencite{tme_20f_2025,qq_music_privacy,kugou_privacy,netease_privacy,netease_permissions}.
 Tencent Music and NetEase Cloud Music are among the ten largest music subscription services in the world~\parencite{midia_shares_2025}.
-NetEase reported that over 48\,\% of its listeners browsed the comment sections in June 2021~\parencite{cloud_village_prospectus}.
+NetEase Cloud Music reported that over 48\,\% of its listeners browsed the comment sections in June 2021~\parencite{cloud_village_prospectus}.
 However, these services are largely blocked outside China~\parencite{tme_20f_2025,cloud_village_prospectus,qq_music_terms,kugou_terms}.

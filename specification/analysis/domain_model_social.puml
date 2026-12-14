@@ -18,7 +18,7 @@ skinparam ranksep 50
 ' Declaration order sets the order from left to right inside a row.
 class User
 abstract class Publication {
-  Attachment (Song/Collection/User)
+  Attachment [0..1] (Song/Collection/User)
 }
 class Comment
 class Post

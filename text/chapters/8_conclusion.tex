@@ -1,11 +1,11 @@
 \chapter{Conclusion}\label{ch:conclusion}
 The goal of this thesis was to design and implement a web application
 that combines the standard features of an audio streaming service with communication features,
-and to test its user interface with users.
+and to test its interface with users.
+This goal was met.
 The application was built and deployed.
-It meets all Must Have requirements of \chapterref{ch:specification},
+It meets all Must Have requirements of \chapterref{ch:specification}
 and all Should Have requirements except two~(\chapterref{ch:user_testing_improvements}).
-Hence the goal of the thesis was met.
 
 Two findings of \chapterref{ch:platforms} support this goal.
 In the survey, 83 of 115 respondents said that they would use extra social features on a streaming service.
@@ -15,26 +15,26 @@ This combination is the main contribution of the thesis.
 
 The application was specified with a domain model, use case diagrams,
 and requirements prioritized with the MoSCoW criteria~(\chapterref{ch:specification}).
-For each main design decision, the alternatives were compared against these requirements,
-and the layout of the main screen was based on the desktop app of Spotify~(\chapterref{ch:planning}).
+For each main design decision, the alternatives were compared against these requirements.
+The layout of the main screen was based on Spotify's desktop app~(\chapterref{ch:planning}).
 
 The Backend was tested automatically, and the application was also tested manually in desktop browsers and in a user test~(\chapterref{ch:user_testing_improvements}).
 The user test involved 11 participants. They completed 97 of 105 task attempts without help.
 In addition, the communication features worked for all 11 participants.
-Most requests for help involved finding a feature, such as where to write a Post.
+Most requests for help were about where to find a feature, for example where to write a Post.
 These findings led to interface changes, including a button for a new Post and tooltips on icon buttons.
 The test also found that audio did not play in Safari on a Mac. This issue was fixed.
 
 The application was built as a prototype for this thesis,
-and it is not yet ready to run as a public service~(\hyperref[sec:production_readiness]{Production Readiness}).
+and it is not ready to run as a public service~(\hyperref[sec:production_readiness]{Production Readiness} in \chapterref{ch:user_testing_improvements}).
 Most importantly, it does not check the rights to the uploaded music, and it has no terms of use and no DRM\@.
 It also runs on one server, and it works only in desktop browsers.
-Moreover, the participants of the user test were friends and acquaintances of the author,
+Moreover, the participants in the user test were friends and acquaintances of the author,
 so the test may have missed issues that other people would find.
 
-End-to-end tests in Chrome, Firefox, and Safari are a next step because they could find browser problems such as the Safari issue
-before Users encounter them~(\hyperref[sec:improvements]{Further Improvements}).
-Moreover, a mobile layout would let Users listen on their phones.
+The next steps are end-to-end tests and a mobile layout~(\hyperref[sec:improvements]{Further Improvements} in \chapterref{ch:user_testing_improvements}).
+End-to-end tests in Chrome, Firefox, and Safari could find browser problems such as the Safari issue before Users encounter them.
+A mobile layout would let Users listen on their phones.
 
 Finally, it remains unknown whether Users would use the communication features of the application in practice.
-A study that follows more Users over a longer time could answer this question.
+A study that follows more Users over a longer period could answer this question.
