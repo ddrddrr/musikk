@@ -106,13 +106,12 @@ FFmpeg comes with several AAC encoders, and three of them were compared:
     and the license of macOS allows it to run only on Apple-branded computers~\parencite{aac_at_licensing}.
     \item \texttt{aac} is FFmpeg's own AAC encoder.
     It was also rejected, because two listening tests from 2020 rated it lower than \texttt{libfdk\_aac} at 96 and 128\,kbps~\parencite{aac_codec_cmp_1,aac_codec_cmp_2}.
-    FFmpeg 9.1 improved \texttt{aac} in November 2026~\parencite{ffmpeg_changelog,ffmpeg_releases}, but the Server builds FFmpeg 8.0.1.
+    FFmpeg 9.1 improved \texttt{aac} in November 2026~\parencite{ffmpeg_changelog,ffmpeg_releases}, but the Server image includes FFmpeg 8.1.3.
     \item \texttt{libfdk\_aac} was chosen.
-    However, the image of the Server includes FFmpeg built with both \texttt{libfdk\_aac} and code under the GNU General Public License~(GPL),
-    and the license of \texttt{libfdk\_aac} is not compatible with the GPL~\parencite{ffmpeg_aac}.
-    Such a build cannot be redistributed~\parencite{ffmpeg_configure},
-    so no binary or Docker image that includes it can be made public or sent to other devices.
-    Hence the image of the Server is built on the machine that runs it~(\hyperref[app:deployment]{Deployment}).
+    The Server image installs FFmpeg as a ready-made package from the Jellyfin project.
+    Its \texttt{libfdk\_aac} is built from a version of the library without the HE-AAC profiles, which is enough, because the AAC versions do not use them.
+    % TODO: cite the Fedora Legal ruling on the fdk-aac version without HE-AAC, and the Jellyfin FFmpeg package.
+    Unlike the full library~\parencite{ffmpeg_aac}, this version is compatible with the GNU General Public License~(GPL), so FFmpeg builds that include it can be redistributed.
 \end{itemize}
 For FLAC, FFmpeg provides a single \texttt{flac} encoder, which is used directly~\parencite{ffmpeg_flac}.
 

@@ -50,8 +50,8 @@ The `make` targets are short forms of the commands in the [`Makefile`](Makefile)
 
    Without `make`: `docker compose --env-file .env.prod -f docker-compose-prod.yml up --build`.
 
-   The first start builds the images and compiles FFmpeg from source. This takes 10 to 15 minutes and needs about 2 GB
-   of memory. Later starts take a few seconds. Keep this terminal open and run the next commands in a second terminal.
+   The first start builds the images, which takes a few minutes. Later starts take a few seconds. Keep this terminal
+   open and run the next commands in a second terminal.
 
 4. **Fill the app with sample data**
 
@@ -86,7 +86,7 @@ Requirements:
 - Python 3.14
 - [uv](https://docs.astral.sh/uv/) for the backend packages
 - Node 22.12 or newer and npm for the frontend packages
-- FFmpeg and Shaka Packager for audio uploads and sample audio. See [Native binaries](#native-binaries) below.
+- [FFmpeg and Shaka Packager](#ffmpeg-and-shaka-packager) for audio uploads and sample audio.
 
 Steps:
 
@@ -158,10 +158,10 @@ direnv allow
 
 direnv picks up changes in `.env` on the next command you run in the terminal (for example `ls`).
 
-#### Native binaries
+#### FFmpeg and Shaka Packager
 
-Audio uploads and sample audio need FFmpeg and Shaka Packager. The Docker image has its own copies, so you need them
-on the host only in dev mode.
+Audio uploads and sample audio need FFmpeg and Shaka Packager. The Docker image already has both, so the Docker setup
+needs none of the commands in this section. Only dev mode needs them on the host.
 
 By default, Django uses `ffmpeg`, `ffprobe` and `packager` from `.tools/bin/` in the project folder. To use other
 copies, set `FFMPEG_BIN`, `FFPROBE_BIN` and `SHAKA_PACKAGER_BIN` in `.env`.
