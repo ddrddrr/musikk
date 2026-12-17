@@ -1,6 +1,5 @@
 \chapter{Audio Processing Details}\label{app:audio_details}
-This appendix describes how an uploaded Song is checked and prepared, and what the Frontend does with its sound during Playback~(\hyperref[sec:album_upload]{Album Upload} and \hyperref[sec:queue_player]{Player and Playback Queue} in \chapterref{ch:implementation}).
-Its sections follow the order of the processing: file checks, audio conversion, encoding, loudness measurement, segment creation, and Playback in the browser.
+This appendix describes how an uploaded Song is checked and prepared, and what the Frontend does with audio during Playback~(\hyperref[sec:album_upload]{Album Upload} and \hyperref[sec:queue_player]{Player and Playback Queue} in \chapterref{ch:implementation}).
 
 
 \section{Validation of Uploaded Audio}\label{app:audio_checks}
@@ -64,7 +63,7 @@ The FLAC version keeps the bit depth of the upload, up to 24 bits.
 
 \section{Encoded Versions}\label{app:audio_versions}
 Table~\ref{tab:audio_versions} lists the versions that the Worker encodes.
-The bitrates of the 96, 160, and 320\,kbps versions were chosen from a published evaluation of audio codecs and the quality levels that Spotify offers~\parencite{codec_evaluation_2,spotify_codecs,apple_hls_specs_audio,mdn_aac}.
+The bitrates of the 96, 160, and 320\,kbps versions were chosen from a published evaluation of audio codecs and the quality levels that Spotify offers~\parencite{codec_evaluation_2,spotify_audio_quality,apple_hls_specs_audio,mdn_aac}.
 The lowest version uses 64\,kbps, the lowest AAC bitrate in the MPEG-DASH guidelines of Fraunhofer IIS, one of the developers of AAC~\parencite[p.~26]{fraunhofer_dash_aac}.
 The guidelines describe bitrates this low as a fallback for a slow network connection, and they list lower bitrates only for other AAC profiles, such as HE-AAC\@.
 These profiles would not fit, because the guidelines also require the same profile in all AAC versions that a player switches between, so that the sound does not break at a switch~\parencite[p.~23]{fraunhofer_dash_aac}.
@@ -125,15 +124,15 @@ The filter gives two values.
 The first is the integrated loudness of the whole Song in loudness units relative to full scale~(LUFS)~\parencite{itu_bs1770}.
 The second is the true peak in decibels~(dBTP), which is the highest level of the waveform, including the peaks between its samples.
 
-When loudness normalization is on, the Frontend changes the gain of each Song so that it plays at \(-14\)\,LUFS,
-the same target as Spotify~\parencite{spotify_loudness}.
-It raises a quiet Song only as far as its true peak stays at or below \(-1\)\,dBTP~\parencite{ebu_r128},
-because a higher peak can clip during Playback and produce audible distortion.
-
 Because listeners hear the converted and encoded audio, the Worker measures loudness after both steps.
 For example, downmixing changes the perceived loudness, and resampling can move the true peaks.
 The Worker measures the FLAC version if one exists, because it preserves the converted audio without loss.
 Otherwise, it measures the highest-bitrate AAC version, which is closest to the converted audio.
+
+When loudness normalization is on, the Frontend changes the gain of each Song so that it plays at \(-14\)\,LUFS,
+the same target as Spotify~\parencite{spotify_loudness}.
+It raises a quiet Song only as far as its true peak stays at or below \(-1\)\,dBTP~\parencite{ebu_r128},
+because a higher peak can clip during Playback and produce audible distortion.
 
 
 \section{Segments}\label{app:audio_segments}

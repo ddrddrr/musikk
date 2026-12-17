@@ -1,12 +1,9 @@
 \chapter{Implementation}\label{ch:implementation}
 
-This chapter describes the implemented application and its main features.
-
-
 \section{System Overview}\label{sec:system_overview}
 Figure~\ref{fig:architecture} shows the services of the application in the C4 container notation~\parencite{c4_model}.
 The Frontend communicates with the Backend only through the Proxy, which serves both under the same domain.
-In addition, the Proxy serves static files and media files (images, audio) for the Frontend.
+In addition, the Proxy serves static and media (images, audio) files for the Frontend.
 
 \begin{figure}[htbp]
     \centering
@@ -53,7 +50,7 @@ were copied from shadcn/ui~\parencite{shadcn} and then adapted.
 
 
 \section{Album Upload}\label{sec:album_upload}
-Songs get added to the application only through the upload of an Album.
+Songs are added to the application only through the upload of an Album.
 Figure~\ref{fig:upload_page} shows the upload view, where each Song of the Album has its own status: queued, processing, ready, or failed.
 The Album can be published only when every Song is ready.
 
@@ -93,6 +90,10 @@ A failed Song shows the reason for the failure, and a button lets the Artist upl
 
 
 \section{Music Library}\label{sec:music_library}
+The library on the left in Figure~\ref{fig:ui_home} holds Liked Songs, History, and the Collections that the User created or liked.
+The home view in the same figure lists the newest Playlists and Albums,
+and the Collections that followed Users and Friends have created or liked.
+
 Figure~\ref{fig:ui_album} shows a published Album with the Comments of one of its Songs.
 The Comment list opens next to the Song list, so the User can comment on several Songs or on the Album without leaving the view.
 
@@ -102,10 +103,6 @@ The Comment list opens next to the Song list, so the User can comment on several
     \caption{The view of an Album with the Comments of a Song}
     \label{fig:ui_album}
 \end{figure}
-
-The library on the left holds Liked Songs, History, and the Collections that the User created or liked.
-The home view in Figure~\ref{fig:ui_home} lists the newest Playlists and Albums,
-and the Collections that followed Users and Friends have created or liked.
 
 Liked Songs, History, Playlists, and Albums are the four types of Collections in Figure~\ref{fig:domain_music}, and all four open in the same view as the Album.
 They have the same fields, so one table with a field for the type stores all of them, a pattern known as \emph{single table inheritance}~\parencite{fowler_peaa}.
@@ -127,9 +124,8 @@ The Server keeps one Playback Queue for each User, so all of the User's open tab
     \label{fig:queue}
 \end{figure}
 
-The Frontend plays the audio with Shaka Player and uses the player's default settings.
-Shaka Player loads the manifests and segments itself~(\hyperref[sec:audio_delivery]{Audio Delivery} in \chapterref{ch:planning}).
-With the default settings, its forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
+The Frontend plays the audio with Shaka Player, which reads the manifest of a Song and loads its segments~(\hyperref[sec:audio_delivery]{Audio Delivery} in \chapterref{ch:planning}).
+With the default settings, the player's forward buffer holds about 10 seconds of audio~\parencite{shaka_streaming_config}.
 
 Loudness normalization makes all Songs sound about equally loud, and the User can turn it on or off.
 The Worker measures the perceived loudness of each Song once, when it processes the upload~(\hyperref[app:audio_loudness]{Loudness Measurement} in the \hyperref[app:audio_details]{Audio Processing Details} appendix).
@@ -222,7 +218,7 @@ Figure~\ref{fig:feed} shows the Posts of Friends in the global Feed.
     \label{fig:feed}
 \end{figure}
 
-The global Feed can show all Posts created in the application or filter the Posts by the relation of their author to the User:
+The global Feed can show all Posts created in the application (the ``Random'' tab) or filter the Posts by the relation of their author to the User:
 Friends, followed Users, or the User themselves.
 
 A Reply, a Chat message, and a new Follower create a Notification.
@@ -245,7 +241,7 @@ A tab joins the group of its User when its WebSocket connection opens.
 In contrast, it subscribes to the topic of an object when the User opens this object.
 
 Figure~\ref{fig:live_update} follows the Chat message from Figure~\ref{fig:chat_attachment}.
-The message itself goes over HTTP (steps 5 and 9), while the WebSocket connection only signals that it has arrived (step 7) and passes on the typing indicator (steps 3 and 4).
+The message itself goes over HTTP (steps 5 and 10), while the WebSocket connection only signals that it has arrived (step 7) and passes on the typing indicator (steps 3 and 4).
 
 \begin{figure}[htbp]
     \centering

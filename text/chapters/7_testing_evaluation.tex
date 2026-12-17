@@ -1,9 +1,7 @@
 \chapter{Testing and Evaluation}\label{ch:user_testing_improvements}
-This chapter describes how the application was tested, which requirements of \chapterref{ch:specification} were met, and what could be improved.
-
 
 \section{Functional Testing}\label{sec:functional_testing}
-Most features on the Backend has automated unit and integration tests.
+Most features on the Backend have automated unit and integration tests.
 The Frontend has no automated tests, so the main use cases were tested by hand
 in Firefox and Chrome on Windows and macOS, and in Safari on macOS\@.
 
@@ -85,11 +83,11 @@ Of the 105 attempts, 97 were completed without help, 4 with help, and 4 failed.
     \end{tabular} 
 \end{table}
 
-Of the eight attempts that failed or needed help, four were caused by errors in the application.
-In task 1, one participant confirmed the email address on a phone and then could not log in,
-and another could not log in with capital letters in the email address.
+Of the eight attempts that failed or needed help, three were caused by errors in the application.
+In task 1, one participant could not log in with capital letters in the email address.
 In task 2, Safari on a Mac played no audio.
 In task 3, the volume controls stopped working after the participant muted the audio and skipped between Songs.
+Another participant in task 1 confirmed the email address on a phone, which the application does not support, and then could not log in.
 In task 5, one participant marked the task as failed, because a newly created Playlist did not appear in the home view instantly.
 The home view loads its lists again only after a short time, so this delay is not an error.
 The remaining three attempts were about finding a feature: where to write a Post, how to add Songs to a Playlist,
@@ -102,7 +100,7 @@ and the six participants who uploaded found the upload reasonably fast or very f
 
 \subsection{Issues and Fixes}\label{sec:testing_issues}
 Table~\ref{tab:testing_issues} lists the main issues found in the user test,
-together with what changed after the test.
+together with what was changed.
 
 \begin{table}[htbp]
     \centering
@@ -161,8 +159,8 @@ The application assumes that Artists upload only music that they hold the rights
 The application does not check music rights, offer terms of use, provide a way to report a Song, or pay royalties.
 On the deployed server, only people who know the sign-up password can sign up.
 This password limits who can upload, but it does not replace a check of the music rights.
-Moreover, some record labels would put their music on the service only with DRM~\parencite{amazon_10k_2025,apple_10k_2024}.
-The \hyperref[app:wont_have]{Features Needed for Production Use} appendix describes the work that licensing and DRM would need.
+Moreover, some content providers would put their music on the service only with DRM~\parencite{amazon_10k_2025,apple_10k_2024}.
+The \hyperref[app:wont_have]{Standard Features Left Out of the Scope} appendix explains why licensing and DRM were left out.
 
 The deployment also has limits.
 All application services run on a single server without replication, so the whole application stops for all Users when this server fails.
