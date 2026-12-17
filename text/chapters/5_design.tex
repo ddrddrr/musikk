@@ -1,14 +1,7 @@
 \chapter{Application Design}\label{ch:planning}
 
-This chapter describes the main design decisions: the type of the application, the user interface, the audio delivery, the updates in open tabs, and the authentication.
-It then selects suitable technologies for the implementation
-that meet the requirements in \chapterref{ch:specification}.
-Since the thesis goal is a web application, it considers only approaches suitable for web applications.
-
 \section{Application Type}\label{sec:application_type}
-This section chooses the type of the web application, which decides how 
-the application is split between the browser and the server.
-
+Since the thesis goal is a web application, this chapter considers only approaches suitable for web applications.
 One of the main requirements for a streaming application is that Playback has to continue when the User opens another part of the application,
 for example when the view switches from an Album to a User Profile.
 Two approaches meet this requirement: a single-page application~(SPA) with client-side rendering~\parencite{spa},
@@ -83,7 +76,7 @@ Many programs exist to preprocess audio for these formats, and many players can 
 so the application can use one of these programs to write the manifests and one of these players to play the audio.
 
 The Backend writes both an MPEG-DASH and an HLS manifest for every Song, and both manifests share the same segment files~\parencite{cmaf}.
-Not all browsers can play MPEG-DASH or HLS natively~\parencite{caniuse_dash}, so the Frontend needs a JavaScript player that uses Media Source Extensions~(MSE)~\parencite{mdn_media_source}.
+Not all browsers can play MPEG-DASH or HLS natively~\parencite{caniuse_dash,caniuse_hls}, so the Frontend needs a JavaScript player that uses Media Source Extensions~(MSE)~\parencite{mdn_media_source}.
 The Frontend uses MPEG-DASH in all desktop browsers, and HLS manifests are written in preparation for mobile browsers.
 HLS is needed because Safari on iPhone does not support MSE~\parencite{msecaniuse}, but it plays HLS natively~\parencite{apple_hls_overview,caniuse_hls}.
 Since the segments are shared, the HLS manifests add only a few small files per Song.
@@ -93,12 +86,11 @@ Table~\ref{tab:other_technologies} lists the tools for these steps.
 
 
 \section{Updates in Open Tabs}\label{sec:server_client_communication}
-According to requirements~\ref{nfr:device_sync} and~\ref{nfr:live_updates} in \chapterref{ch:specification},
+According to non-functional requirements~\ref{nfr:device_sync} and~\ref{nfr:live_updates} in \chapterref{ch:specification},
 the server must be able to send new data to the browser soon after it changes.
 For example, the passive Playback Devices of a User have to follow the active one.
 Other examples are new Chat messages and typing indicators, which have to appear in the open tabs of the other members of a Chat.
-Table~\ref{tab:server_push} compares the common methods by their delay and by their cost for the server.
-The delay is the time from a change on the server until the browser has the new data.
+Table~\ref{tab:server_push} compares the common methods by the delay before new data reaches the browser and by their cost for the server.
 
 \begin{table}[htbp]
     \centering
@@ -142,9 +134,8 @@ Typing indicators and the list of Playback Devices are not stored in the databas
 For Playback updates, a fetch after every change would delay the passive Playback Devices.
 
 \section{Authentication}\label{sec:authentication}
-According to requirement~\ref{nfr:users_only}, only logged-in Users can use the application.
+According to non-functional requirement~\ref{nfr:users_only}, only logged-in Users can use the application.
 Therefore, the Backend has to know which User sends requests and opens WebSocket connections.
-This section chooses where the information about a login is kept and how it is processed for each request.
 
 Two common ways to keep the information about a login are a session on the server and a self-contained token in the browser.
 For a session, the browser gets only the ID of the session.
@@ -163,9 +154,6 @@ However, a cookie that the browser sends automatically brings the risk of CSRF\@
 Hence the Backend gives the Frontend a CSRF token and checks it on every request that changes data~\parencite{owasp_csrf}.
 
 \section{Technology Choices}\label{sec:technologies}
-The decisions above determine what the selected technologies must support.
-The next three subsections compare the options for the Frontend, the data storage, and the Backend.
-The last subsection covers the remaining tools.
 
 \subsection{Frontend}
 Code that runs in the browser can be written in JavaScript~\parencite{js}, or in another language that is compiled to WebAssembly~\parencite{mdn_wasm_concepts}.
@@ -211,7 +199,7 @@ Table~\ref{tab:backend_frameworks} compares them by four needs of the Backend.
         \midrule
         HTTP API with an OpenAPI schema & Third-party, for example Django REST framework~\parencite{drf} & Built in~\parencite{fastapi_features} & Third-party, for example flask-smorest~\parencite{flask_smorest} \\
         \addlinespace
-        Object-relational mapper~(ORM) and migrations & Built in~\parencite{django,django_migrations} & Third-party, for example SQLAlchemy~\parencite{sqlalchemy} with Alembic~\parencite{alembic} & Third-party~\parencite{flask_design} \\
+        Object-relational mapper~(ORM) and migrations & Built in~\parencite{django,django_migrations} & Third-party, for example SQLAlchemy with Alembic~\parencite{sqlalchemy,alembic} & Third-party~\parencite{flask_design} \\
         \addlinespace
         Sessions on the server and CSRF protection & Built in & Third-party$^a$ & Third-party$^a$ \\
         \addlinespace
@@ -244,7 +232,7 @@ Table~\ref{tab:other_technologies} gives each tool with a short reason.
     \centering
     \caption{Web server and tools for audio, background tasks, and short-lived data}
     \label{tab:other_technologies}
-    \begin{tabular}{P{0.25\textwidth}P{0.14\textwidth}P{0.51\textwidth}}
+    \begin{tabular}{P{0.23\textwidth}P{0.22\textwidth}P{0.45\textwidth}}
         \toprule
         \textbf{Need} & \textbf{Tool} & \textbf{Reason} \\
         \midrule
@@ -258,7 +246,7 @@ Table~\ref{tab:other_technologies} gives each tool with a short reason.
         \addlinespace
         Background tasks for the steps after the validation & Celery~\parencite{celery} & The encoding of a long Song can take minutes, so these steps run after the upload response, and the Artist does not wait for them. For long tasks, Django's documentation recommends a separate worker process with a queue~\parencite{django_tasks}. \\
         \addlinespace
-        Short-lived data, messages to the open tabs, task queue~(\hyperref[sec:server_client_communication]{Updates in Open Tabs}) & Redis~\parencite{redis} & Channels officially supports only Redis for messages between processes in production~\parencite{channels_layers}, and Celery supports it as a stable broker~\parencite{celery_brokers}, so one store covers all three needs. \\
+        Short-lived data, messages to the open tabs, task queue & Redis~\parencite{redis} & Channels officially supports only Redis for messages between processes in production~\parencite{channels_layers}, and Celery supports it as a stable broker~\parencite{celery_brokers}, so one store covers all three needs. \\
         \bottomrule
     \end{tabular}
 \end{table}

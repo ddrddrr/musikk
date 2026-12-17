@@ -11,12 +11,24 @@ from utils.storage import (
     local_dir_to_django_storage,
 )
 
+from streaming.audio.ffmpeg_conf.converters import ConvertedFile
+
 logger = logging.getLogger(__name__)
 
 
 class ManifestType(StrEnum):
     MPD = "mpd"
     M3U8 = "m3u8"
+
+
+class AdaptationSetLabel(StrEnum):
+    """
+    The packager puts FLAC and AAC into two adaptation sets. Without different labels,
+    Shaka Player takes them for copies of the same audio and keeps only the smaller one.
+    """
+
+    LOSSLESS = "lossless"
+    LOSSY = "lossy"
 
 
 @dataclass(frozen=True)
@@ -26,7 +38,7 @@ class SongRepresentation:
 
 
 def build_shaka_packager_command(
-    file_paths: list[Path],
+    converted_files: list[ConvertedFile],
     tmpdir: str,
     bin_path: str = settings.SHAKA_PACKAGER_BIN,
     segment_duration: int = 3,  # s
@@ -38,10 +50,11 @@ def build_shaka_packager_command(
         cmd, mpd_output_path, hls_master_output_path
 
     shaka-packager flags:
-        - `input=<path>,stream=audio,init_segment=...,segment_template=...,playlist_name=...`
+        - `input=<path>,stream=audio,init_segment=...,segment_template=...,playlist_name=...,dash_label=...`
             added per every file;
             pick audio stream, define where to write the init segment,
-            the naming pattern for media segments, and the per-representation HLS playlist filename
+            the naming pattern for media segments, the per-representation HLS playlist filename,
+            and the label of the DASH adaptation set (see `AdaptationSetLabel`)
         - `--segment_duration <seconds>`
             target segment duration (default==3s)
         - `--generate_static_live_mpd`
@@ -55,17 +68,23 @@ def build_shaka_packager_command(
     tmpdir_path = Path(tmpdir)
 
     inputs: list[str] = []
-    for i, fpath in enumerate(file_paths):
+    for i, file in enumerate(converted_files):
         base = f"audio_{i}"
         init_seg = tmpdir_path / f"{base}_init.mp4"
         segment_tmpl = tmpdir_path / f"{base}_$Number$.m4s"
         playlist_name = f"{base}.m3u8"
+        label = (
+            AdaptationSetLabel.LOSSLESS
+            if file.converter.lossless
+            else AdaptationSetLabel.LOSSY
+        )
 
         arg = (
-            f"input={fpath.as_posix()},stream=audio,"
+            f"input={Path(file.path).as_posix()},stream=audio,"
             f"init_segment={init_seg.as_posix()},"
             f"segment_template={segment_tmpl.as_posix()},"
-            f"playlist_name={playlist_name}"
+            f"playlist_name={playlist_name},"
+            f"dash_label={label}"
         )
         inputs.append(arg)
 
@@ -93,7 +112,7 @@ class ShakaPackagerWrapper:
 
     def package_audio_files(
         self,
-        local_input_paths: list[Path],
+        converted_files: list[ConvertedFile],
         storage_dir: str | Path,
         timeout: float | None = None,
     ) -> SongRepresentation:
@@ -101,13 +120,13 @@ class ShakaPackagerWrapper:
         Packages multiple audio files into DASH (MPD) and HLS (M3U8) manifests using shaka-packager.
         `timeout` is in s, None means no limit.
         """
-        assert local_input_paths, "No input files provided."
+        assert converted_files, "No input files provided."
 
         storage_dir = str(storage_dir)
         with tempfile.TemporaryDirectory() as tmpdir:
             try:
                 cmd, mpd_out, hls_master_out = build_shaka_packager_command(
-                    file_paths=local_input_paths, tmpdir=tmpdir
+                    converted_files=converted_files, tmpdir=tmpdir
                 )
 
                 run_shell_command(cmd, timeout=timeout)

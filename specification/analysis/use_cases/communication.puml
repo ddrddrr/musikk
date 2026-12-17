@@ -18,60 +18,53 @@ package "Communication" {
     end note
   }
 
-  ' A Chat message is a Publication too (domain_model_social.puml), so Chat is inside Publications.
-  package "Publications" {
-    package "Feed" {
-      usecase "Browse Feed" as UC_BROWSE
-      usecase "Filter Feed by relation\n(Friends / Followed / Yours / All)" as UC_FILTER
-      usecase "Post on Feed" as UC_POST
-    }
-
-    package "Comments" {
-      usecase "Comment on Collection\nor Song" as UC_COMMENT
-
-      note bottom of UC_COMMENT
-        Only on public Albums and
-        Playlists, and on the Songs
-        of public Albums.
-      end note
-    }
-
-    package "Chat" {
-      usecase "Start direct Chat" as UC_START_CHAT
-      usecase "Create group Chat" as UC_GROUP_CHAT
-      usecase "Send Chat message" as UC_CHAT_MSG
-      usecase "View Chat Attachments" as UC_CHAT_ATT
-    }
-
-    ' Outside Chat, so the Chat package stays one column wide and the arrows of Reply and Attach enter it from the side.
-    note "Only with Friends." as N_FRIENDS
-
-    ' Reply and Attach are outside Feed, Comments, and Chat, because they extend use cases in each of them.
-    usecase "Reply to Publication" as UC_REPLY
-    usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
+  package "Feed" {
+    ' Three lines keep Feed narrow, so the arrow from Comments does not cross its corner.
+    usecase "Browse Feed\n(Friends / Followed /\nYours / All)" as UC_BROWSE
+    usecase "Post on Feed" as UC_POST
   }
+
+  package "Comments" {
+    usecase "Comment on Collection\nor Song" as UC_COMMENT
+
+    note bottom of UC_COMMENT
+      Only on public Albums and
+      Playlists, and on the Songs
+      of public Albums.
+    end note
+  }
+
+  package "Chat" {
+    usecase "Send Chat message" as UC_CHAT_MSG
+    usecase "View Chat Attachments" as UC_CHAT_ATT
+    usecase "Start direct Chat" as UC_START_CHAT
+    usecase "Create group Chat" as UC_GROUP_CHAT
+  }
+
+  ' Outside Chat, so the Chat package stays one column wide.
+  note "Only with Friends." as N_FRIENDS
+
+  ' Reply and Attach extend this one use case, because separate arrows to Post, Comment, and Chat message would cross.
+  usecase "Create Publication" as UC_PUBLISH
+  usecase "Reply to Publication" as UC_REPLY
+  usecase "Attach Song,\nCollection,\nor User" as UC_ATTACH
 }
 
-
+user -- UC_NOTIF
 user -- UC_BROWSE
-user -- UC_COMMENT
 user -- UC_POST
+user -- UC_COMMENT
 user -- UC_CHAT_MSG
 user -- UC_CHAT_ATT
 user -- UC_START_CHAT
 user -- UC_GROUP_CHAT
-user -- UC_NOTIF
 
-UC_BROWSE <.. UC_FILTER : <<extend>>
+UC_POST --|> UC_PUBLISH
+UC_COMMENT --|> UC_PUBLISH
+UC_CHAT_MSG --|> UC_PUBLISH
 
-' The longer arrows put Reply and Attach to the right of all three packages, so no line crosses a package title.
-UC_POST <... UC_REPLY : <<extend>>
-UC_COMMENT <... UC_REPLY : <<extend>>
-UC_CHAT_MSG <... UC_REPLY : <<extend>>
-
-UC_POST <... UC_ATTACH : <<extend>>
-UC_COMMENT <... UC_ATTACH : <<extend>>
-UC_CHAT_MSG <... UC_ATTACH : <<extend>>
+UC_PUBLISH <.. UC_REPLY : <<extend>>
+UC_PUBLISH <.. UC_ATTACH : <<extend>>
 
 UC_START_CHAT .. N_FRIENDS
 UC_GROUP_CHAT .. N_FRIENDS

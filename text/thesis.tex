@@ -106,6 +106,12 @@
 \setcounter{biburllcpenalty}{9000}
 \setcounter{biburlucpenalty}{9000}
 \usepackage{hyperref} %% Context-sensitive quotation marks
+% Without these two commands, a link that continues on the next page also gets a box around the footer and the header.
+% LaTeX calls them around every footer and header, but does not define them by default.
+\ExplSyntaxOn
+\cs_set_protected:cpn { pdfannot_link_off: } { \pdfrunninglinkoff }
+\cs_set_protected:cpn { pdfannot_link_on: } { \pdfrunninglinkon }
+\ExplSyntaxOff
 % A short page keeps normal spacing and leaves the empty space at the bottom,
 % so the gaps under headings and around figures do not grow.
 \raggedbottom

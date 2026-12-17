@@ -164,7 +164,7 @@ def survey_taste(d):
 
     rows = [
         ("Do not know many people with similar music taste", 8, taste.notna(), taste == "No"),
-        ("Want to connect with others, who have similar music taste", 9, connect.notna(),
+        ("Want to connect with others who have similar music taste", 9, connect.notna(),
          connect == "Yes"),
     ]
     share_bars(rows, "survey_taste.png")

@@ -1,7 +1,6 @@
 \chapter{Specification}\label{ch:specification}
 
-This chapter presents the application's selected features and specifies them as requirements.
-The requirements and the use cases were chosen by the author without user interviews.
+The features, use cases, and requirements of the application were chosen by the author without user interviews.
 Capitalized terms represent concepts of the application~(\hyperref[sec:domain_model]{Domain Model}).
 
 
@@ -11,8 +10,8 @@ with the communication features that the survey and the platform review in \chap
 
 In this thesis, standard streaming features are those that every major streaming service offers,
 including the services reviewed in \chapterref{ch:platforms}.
-The application primarily includes the features that a User needs to listen to music.
-These are Playback with a Playback Queue, search, browsing of new music, Playlists, and a personal library.
+The application primarily includes the features that a User needs to listen to music:
+Playback with a Playback Queue, search, lists of new music, Playlists, and a personal library.
 The library holds Liked Songs, History, and the Collections that the User liked or created.
 Four other standard features, for example licensing, are left out of the scope~(\hyperref[sec:left_out]{Won't Have Features}).
 
@@ -20,11 +19,11 @@ The application also adds two features to Playback.
 First, Playback is synchronized across all browser tabs of the User, and the User can control it from any tab.
 For example, the User can pause a Song that is playing on another computer.
 Only the tab that the User chooses plays the audio, so that the Song does not play twice.
-Second, Songs can differ in loudness, and loudness normalization brings them to about the same level~\parencite{spotify_volume_normalization},
+Second, loudness normalization brings Songs of different loudness to about the same level~\parencite{spotify_volume_normalization},
 so the User does not have to change the volume between Songs.
 
-Alongside the standard streaming features, the application includes Friend Activity and three ways to communicate: Chats, Posts, and Comments.
-Each of the three supports communication in a different way:
+Alongside the standard streaming features, the application includes Chats, Posts, and Comments.
+Each of them supports communication in a different way:
 \begin{itemize}
     \item \textbf{Chats}: A Chat lets the User communicate with people they already know.
     Many respondents chose to send links through messaging apps~(Question~\ref{q:share_method}),
@@ -37,7 +36,7 @@ Each of the three supports communication in a different way:
 Every Post, Comment, and Chat message can have an Attachment.
 An attached Song can be played where it is shared, so the music and the conversation stay in the same application.
 
-Friend Activity lets Users find new music through their Friends and can help start conversations about this new music.
+The application also includes Friend Activity, which lets Users find new music through their Friends and can help start conversations about this new music.
 
 
 \section{Domain Model}\label{sec:domain_model}
@@ -153,23 +152,22 @@ Must Have non-functional requirements:
 Should Have non-functional requirements:
 \begin{enumerate}
     \setcounter{enumi}{8}
-    \item\label{nfr:search} Search results update while the User types, and a query with a small typo still finds the intended result~\parencite{amazon_music_spell_correction}.
+    \item\label{nfr:search} Search results update while the User types, and a query with a small typo still finds the intended result.
     \item\label{nfr:device_sync} All Playback Devices of a User show the same Song, and the passive ones follow
     the Playback position of the active one.
     \item\label{nfr:live_updates} New Chat messages, Comments, Notifications, and typing indicators appear without a reload.
-    Changes to the library, the User Profile, the Playback Queue, and the status of uploads appear in all of the User's open tabs.
-    \item\label{nfr:lossless} Songs uploaded in a lossless format can be played in lossless quality~\parencite{apple_music_lossless,spotify_audio_quality}.
+    Changes to the library (except History), the information on the User Profile, the Playback Queue, and the status of uploads appear in all of the User's open tabs.
+    \item\label{nfr:lossless} Songs uploaded in a lossless format can be played in lossless quality.
     \item\label{nfr:mobile} The application works in mobile browsers as well as in desktop browsers.
 \end{enumerate}
 
 
 \section{Won't Have Features}\label{sec:left_out}
 Five features were left out.
-Four of them are features every major streaming service has:
+Four of them are standard streaming features:
 a recommendation engine, offline playback, licensing, and digital rights management~(DRM)~\parencite{spotify_recommendations,spotify_offline,spotify_getting_music,amazon_10k_2025}.
-They are needed for a production-ready application.
-However, they are not required for the goal of the thesis.
-The \hyperref[app:wont_have]{Features Needed for Production Use} appendix describes the work that each of them would need.
+A public service would need them, but Users can listen to music and communicate without them.
+The \hyperref[app:wont_have]{Standard Features Left Out of the Scope} appendix gives the reasons for each feature.
 
-The other is timestamped comments on Songs, which two of the 45 respondents asked for~(Question~\ref{q:other_features}).
+The fifth feature is timestamped comments on Songs, which two of the 45 respondents who answered Question~\ref{q:other_features} asked for.
 Regular Comments were chosen instead, so that the commenting experience is the same for Songs and Collections.
