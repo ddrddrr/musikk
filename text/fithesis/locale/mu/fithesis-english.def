@@ -61,7 +61,7 @@
   During the preparation of this thesis, the following AI tools were used:
 
   \begin{itemize}
-      \item \textbf{Claude}: Used for research, writing tests and data seeding functions, debugging and refactoring of my code, rewording and restructuring of my own text, LaTeX formatting, and making screenshots of the application, diagrams, and charts.
+      \item \textbf{Claude}: Used for research, writing parts of the application code, tests, and data seeding functions, debugging and refactoring of my code, drafting parts of the text, rewording and restructuring of my own text, LaTeX formatting, and making screenshots of the application, diagrams, and charts.
   \end{itemize}
 
   I checked the content and take full responsibility for it.
