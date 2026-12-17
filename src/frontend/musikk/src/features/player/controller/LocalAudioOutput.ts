@@ -103,6 +103,10 @@ export class LocalAudioOutput {
             return;
         }
         const player = new shaka.Player();
+        // FLAC and AAC are in separate adaptation sets, and by default the player never switches
+        // between sets, so a lossless song would stay on FLAC when the connection is slow.
+        // The manifest needs a different label on each set, otherwise the player drops FLAC
+        player.configure("manifest.enableAudioGroups", false);
         player.addEventListener("error", (event: Event) => {
             // TODO: log the user out when a segment request gets a 401 because the session expired.
             const detail = (event as CustomEvent<{ message?: string }>).detail;

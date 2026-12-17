@@ -154,7 +154,7 @@ class ShakaPackagerStep(Step):
             )
 
             song_repr = self.wrapper.package_audio_files(
-                local_input_paths=[Path(f.path) for f in ctx.converted_files],
+                converted_files=ctx.converted_files,
                 storage_dir=ctx.final_dir,
                 timeout=ctx.remaining_seconds(),
             )
